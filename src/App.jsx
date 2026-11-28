@@ -35,6 +35,7 @@ import {
   getFirestore,
   doc,
   setDoc,
+  getDocs,
   collection,
   onSnapshot,
   serverTimestamp,
@@ -73,7 +74,6 @@ const MASTER_SPECIES_LIST = [
     id: 'aus-salmon',
     name: 'Australian Salmon',
     category: 'Surf / Bay',
-    icon: '🐟',
     sizeRule: 'Min 21cm',
     minCm: 21,
     maxCm: null,
@@ -84,7 +84,6 @@ const MASTER_SPECIES_LIST = [
     id: 'kg-whiting',
     name: 'King George Whiting',
     category: 'Estuary / Bay',
-    icon: '🐠',
     sizeRule: 'Min 27cm',
     minCm: 27,
     maxCm: null,
@@ -95,7 +94,6 @@ const MASTER_SPECIES_LIST = [
     id: 'flathead',
     name: 'Dusky Flathead',
     category: 'Estuary / Bay',
-    icon: '🐡',
     sizeRule: '30–55cm Slot',
     minCm: 30,
     maxCm: 55,
@@ -106,7 +104,6 @@ const MASTER_SPECIES_LIST = [
     id: 'sand-flathead',
     name: 'Sand / Bluespot Flathead',
     category: 'Bay / Surf',
-    icon: '🐡',
     sizeRule: 'Min 27cm',
     minCm: 27,
     maxCm: null,
@@ -117,7 +114,6 @@ const MASTER_SPECIES_LIST = [
     id: 'snapper',
     name: 'Snapper (Pinkie)',
     category: 'Bay / Offshore',
-    icon: '🐟',
     sizeRule: 'Min 28cm',
     minCm: 28,
     maxCm: null,
@@ -128,7 +124,6 @@ const MASTER_SPECIES_LIST = [
     id: 'gummy-shark',
     name: 'Gummy Shark',
     category: 'Surf / Channel',
-    icon: '🦈',
     sizeRule: 'Min 45cm (Partial)',
     minCm: 45,
     maxCm: null,
@@ -139,7 +134,6 @@ const MASTER_SPECIES_LIST = [
     id: 'silver-trevally',
     name: 'Silver Trevally',
     category: 'Estuary / Pier',
-    icon: '🐠',
     sizeRule: 'Min 20cm',
     minCm: 20,
     maxCm: null,
@@ -150,7 +144,6 @@ const MASTER_SPECIES_LIST = [
     id: 'tailor',
     name: 'Tailor',
     category: 'Surf / Estuary',
-    icon: '🐟',
     sizeRule: 'Min 23cm',
     minCm: 23,
     maxCm: null,
@@ -161,7 +154,6 @@ const MASTER_SPECIES_LIST = [
     id: 'black-bream',
     name: 'Black Bream',
     category: 'Estuary / River',
-    icon: '🐠',
     sizeRule: 'Min 28cm',
     minCm: 28,
     maxCm: null,
@@ -172,7 +164,6 @@ const MASTER_SPECIES_LIST = [
     id: 'estuary-perch',
     name: 'Estuary Perch',
     category: 'Estuary / River',
-    icon: '🐟',
     sizeRule: 'Min 27cm',
     minCm: 27,
     maxCm: null,
@@ -183,7 +174,6 @@ const MASTER_SPECIES_LIST = [
     id: 'calamari',
     name: 'Southern Calamari',
     category: 'Bay / Weedbeds',
-    icon: '🦑',
     sizeRule: 'No Min Size',
     minCm: null,
     maxCm: null,
@@ -194,7 +184,6 @@ const MASTER_SPECIES_LIST = [
     id: 'mullet',
     name: 'Yellow-eye Mullet',
     category: 'Estuary / Surf',
-    icon: '🐟',
     sizeRule: 'No Min Size',
     minCm: null,
     maxCm: null,
@@ -205,7 +194,6 @@ const MASTER_SPECIES_LIST = [
     id: 'elephant-fish',
     name: 'Elephant Fish',
     category: 'Bay / Channel',
-    icon: '🦈',
     sizeRule: 'No Min Size',
     minCm: null,
     maxCm: null,
@@ -216,7 +204,6 @@ const MASTER_SPECIES_LIST = [
     id: 'garfish',
     name: 'Southern Garfish',
     category: 'Bay / Pier',
-    icon: '🐟',
     sizeRule: 'No Min Size',
     minCm: null,
     maxCm: null,
@@ -227,7 +214,6 @@ const MASTER_SPECIES_LIST = [
     id: 'banjo-shark',
     name: 'Banjo Shark (Fiddler)',
     category: 'Surf / Bay',
-    icon: 'RAY',
     sizeRule: 'No Min Size',
     minCm: null,
     maxCm: null,
@@ -238,7 +224,6 @@ const MASTER_SPECIES_LIST = [
     id: 'toadfish',
     name: 'Toadfish (Bycatch)',
     category: 'Estuary / Surf',
-    icon: '🐡',
     sizeRule: 'Do Not Keep',
     minCm: null,
     maxCm: null,
@@ -252,7 +237,6 @@ const TIDE_STATES = [
     id: 'Rising (Incoming)',
     shortLabel: 'Rising',
     detail: 'Incoming',
-    color: 'cyan',
     badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40',
     activeBtnClass: 'bg-cyan-500 text-slate-950 border-cyan-300 shadow-cyan-500/25',
   },
@@ -260,7 +244,6 @@ const TIDE_STATES = [
     id: 'High Slack',
     shortLabel: 'High Slack',
     detail: 'Top of Tide',
-    color: 'emerald',
     badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
     activeBtnClass: 'bg-emerald-400 text-slate-950 border-emerald-200 shadow-emerald-500/25',
   },
@@ -268,7 +251,6 @@ const TIDE_STATES = [
     id: 'Falling (Outgoing)',
     shortLabel: 'Falling',
     detail: 'Outgoing',
-    color: 'amber',
     badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
     activeBtnClass: 'bg-amber-400 text-slate-950 border-amber-200 shadow-amber-500/25',
   },
@@ -276,23 +258,19 @@ const TIDE_STATES = [
     id: 'Low Slack',
     shortLabel: 'Low Slack',
     detail: 'Bottom Turn',
-    color: 'indigo',
     badgeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
     activeBtnClass: 'bg-indigo-400 text-slate-950 border-indigo-200 shadow-indigo-500/25',
   },
 ];
 
-const getTideMeta = (tideId) => {
-  return (
-    TIDE_STATES.find((t) => t.id === tideId) || {
-      id: tideId || 'Unspecified',
-      shortLabel: tideId || 'Unspecified',
-      detail: '',
-      badgeClass: 'bg-slate-800 text-slate-300 border-slate-700',
-      activeBtnClass: 'bg-slate-700 text-white border-slate-500',
-    }
-  );
-};
+const getTideMeta = (tideId) =>
+  TIDE_STATES.find((t) => t.id === tideId) || {
+    id: tideId || 'Unspecified',
+    shortLabel: tideId || 'Unspecified',
+    detail: '',
+    badgeClass: 'bg-slate-800 text-slate-300 border-slate-700',
+    activeBtnClass: 'bg-slate-700 text-white border-slate-500',
+  };
 
 const MASTER_BAIT_LIST = [
   { id: 'whitebait', name: 'Whitebait', type: 'Natural Bait' },
@@ -366,10 +344,7 @@ const THINGSPEAK_FEED_API_URL = `https://api.thingspeak.com/channels/${THINGSPEA
 
 const getInitialSampleLogs = () => {
   const now = new Date();
-  const formatTimeAgo = (minsAgo) => {
-    const d = new Date(now.getTime() - minsAgo * 60000);
-    return d.toISOString();
-  };
+  const formatTimeAgo = (minsAgo) => new Date(now.getTime() - minsAgo * 60000).toISOString();
 
   return [
     {
@@ -434,6 +409,142 @@ const toSafeText = (value, fallback = '') => {
   return String(value);
 };
 
+// Resolve an IANA time zone (which automatically accounts for local daylight saving rules) from GPS coordinates
+const resolveTimeZoneFromCoords = (lat, lng) => {
+  const safeLat = toSafeNumber(lat, -38.6782);
+  const safeLng = toSafeNumber(lng, 145.8024);
+
+  try {
+    if (safeLat <= -10 && safeLat >= -45 && safeLng >= 112 && safeLng <= 159.5) {
+      if (safeLng < 129) return 'Australia/Perth';
+      if (safeLng >= 129 && safeLng < 138) return 'Australia/Darwin';
+      if (safeLng >= 138 && safeLng < 141 && safeLat < -25.5) return 'Australia/Adelaide';
+      if (safeLat >= -29.5 && safeLng < 141) return 'Australia/Brisbane';
+      if (safeLat < -39.5 && safeLng >= 144 && safeLng <= 149) return 'Australia/Hobart';
+      if (safeLat <= -28.15 && safeLng >= 152.5) return 'Australia/Sydney';
+      return 'Australia/Melbourne';
+    }
+
+    if (safeLat <= -34 && safeLat >= -48 && safeLng >= 166 && safeLng <= 179) {
+      return 'Pacific/Auckland';
+    }
+
+    if (safeLat >= 24 && safeLat <= 71 && safeLng >= -170 && safeLng <= -52) {
+      if (safeLng < -150) return 'America/Anchorage';
+      if (safeLng < -115) return 'America/Los_Angeles';
+      if (safeLng < -102) return 'America/Denver';
+      if (safeLng < -87) return 'America/Chicago';
+      return 'America/New_York';
+    }
+
+    if (safeLat >= 49 && safeLat <= 61 && safeLng >= -11 && safeLng <= 2.5) {
+      return 'Europe/London';
+    }
+    if (safeLat >= 36 && safeLat <= 58 && safeLng > 2.5 && safeLng <= 18) {
+      return 'Europe/Berlin';
+    }
+
+    if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      const sysTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (sysTz) return sysTz;
+    }
+  } catch {
+    // Fallback below
+  }
+
+  return 'Australia/Melbourne';
+};
+
+// Format a date/timestamp in the resolved GPS local time zone (handles DST automatically)
+const formatInTimeZone = (input, timeZone, options = {}) => {
+  const dateObj = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(dateObj.getTime())) return '';
+  const tz = timeZone || 'Australia/Melbourne';
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      return new Intl.DateTimeFormat('en-AU', {
+        timeZone: tz,
+        ...options,
+      }).format(dateObj);
+    }
+  } catch {
+    try {
+      return new Intl.DateTimeFormat('en-AU', options).format(dateObj);
+    } catch {
+      // Fallback below
+    }
+  }
+  return options.second ? dateObj.toTimeString().slice(0, 8) : dateObj.toTimeString().slice(0, 5);
+};
+
+// Compute a calendar day key in the GPS local time zone so "today" aligns with local GPS time
+const getLocalDayKey = (input, timeZone) => {
+  const dateObj = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(dateObj.getTime())) return '';
+  const tz = timeZone || 'Australia/Melbourne';
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(dateObj);
+    }
+  } catch {
+    // Fallback below
+  }
+  return dateObj.toDateString();
+};
+
+// Format a date/timestamp as an ISO-like local timestamp string (with offset & DST) in the GPS time zone
+const formatLocalIsoWithOffset = (input, timeZone) => {
+  const dateObj = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(dateObj.getTime())) return '';
+  const tz = timeZone || 'Australia/Melbourne';
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      fractionalSecondDigits: 3,
+      hour12: false,
+    }).formatToParts(dateObj);
+
+    const getPart = (type) => parts.find((p) => p.type === type)?.value || '00';
+    const year = getPart('year');
+    const month = getPart('month');
+    const day = getPart('day');
+    const hour = getPart('hour') === '24' ? '00' : getPart('hour');
+    const minute = getPart('minute');
+    const second = getPart('second');
+    const millis = getPart('fractionalSecond').padEnd(3, '0').slice(0, 3);
+
+    const utcEquivalentMs = Date.UTC(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second),
+      Number(millis)
+    );
+    const offsetMinutes = Math.round((utcEquivalentMs - dateObj.getTime()) / 60000);
+    const sign = offsetMinutes >= 0 ? '+' : '-';
+    const absMins = Math.abs(offsetMinutes);
+    const offH = String(Math.floor(absMins / 60)).padStart(2, '0');
+    const offM = String(absMins % 60).padStart(2, '0');
+
+    return `${year}-${month}-${day}T${hour}:${minute}:${second}.${millis}${sign}${offH}:${offM}`;
+  } catch {
+    return dateObj.toISOString();
+  }
+};
+
 export default function App() {
   const [viewMode, setViewMode] = React.useState('split');
   const [iosTab, setIosTab] = React.useState('fishing');
@@ -451,63 +562,6 @@ export default function App() {
     points: [],
     lastFetchedAt: null,
   });
-
-  const fetchJettyTide = React.useCallback(async () => {
-    setJettyTideData((prev) => ({ ...prev, loading: true, error: null }));
-    try {
-      const response = await fetch(THINGSPEAK_FEED_API_URL, { cache: 'no-store' });
-      if (!response.ok) {
-        throw new Error(`ThingSpeak request failed (${response.status})`);
-      }
-      const json = await response.json();
-      const rawFeeds = Array.isArray(json?.feeds) ? json.feeds : [];
-
-      const sixHoursAgoMs = Date.now() - 6 * 60 * 60 * 1000;
-      const parsedAll = rawFeeds
-        .map((entry) => {
-          const val =
-            entry?.field3 !== null && entry?.field3 !== undefined && entry?.field3 !== ''
-              ? Number(entry.field3)
-              : null;
-          const timeMs = entry?.created_at ? new Date(entry.created_at).getTime() : NaN;
-          if (val === null || Number.isNaN(val) || Number.isNaN(timeMs)) return null;
-          return {
-            entryId: entry.entry_id,
-            cm: val,
-            timestamp: entry.created_at,
-            timeMs,
-          };
-        })
-        .filter(Boolean);
-
-      const recentSixHours = parsedAll.filter((pt) => pt.timeMs >= sixHoursAgoMs);
-      const chartPoints = recentSixHours.length > 0 ? recentSixHours : parsedAll.slice(-48);
-      const latestPoint = parsedAll.length > 0 ? parsedAll[parsedAll.length - 1] : null;
-
-      setJettyTideData({
-        loading: false,
-        error: null,
-        channelName: json?.channel?.name || `Channel ${THINGSPEAK_CHANNEL_ID}`,
-        field3Label: json?.channel?.field3 || 'Tide Height in Centimetres',
-        latestCm: latestPoint ? latestPoint.cm : null,
-        latestTimestamp: latestPoint ? latestPoint.timestamp : null,
-        points: chartPoints,
-        lastFetchedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      setJettyTideData((prev) => ({
-        ...prev,
-        loading: false,
-        error: err?.message || 'Unable to load ThingSpeak jetty tide feed',
-      }));
-    }
-  }, []);
-
-  React.useEffect(() => {
-    fetchJettyTide();
-    const pollInterval = setInterval(fetchJettyTide, 60000);
-    return () => clearInterval(pollInterval);
-  }, [fetchJettyTide]);
 
   const [expectedSpecies, setExpectedSpecies] = React.useState(() => {
     try {
@@ -559,6 +613,22 @@ export default function App() {
   const [firestoreSyncStatus, setFirestoreSyncStatus] = React.useState('Connecting to Firestore...');
   const [firestoreDocCount, setFirestoreDocCount] = React.useState(0);
   const [firestoreUserId, setFirestoreUserId] = React.useState(null);
+  const [activeTripId, setActiveTripId] = React.useState(() => {
+    const startStamp = new Date().toISOString().replace(/[:.]/g, '-');
+    return `trip_${startStamp}_${Math.random().toString(36).slice(2, 6)}`;
+  });
+  const [tripStartedAt, setTripStartedAt] = React.useState(() => new Date().toISOString());
+  const [isRetrieveModalOpen, setIsRetrieveModalOpen] = React.useState(false);
+  const [retrieveStartDate, setRetrieveStartDate] = React.useState(() =>
+    getLocalDayKey(new Date(), 'Australia/Melbourne')
+  );
+  const [retrieveEndDate, setRetrieveEndDate] = React.useState(() =>
+    getLocalDayKey(new Date(), 'Australia/Melbourne')
+  );
+  const [isRetrievingFirestore, setIsRetrievingFirestore] = React.useState(false);
+  const [retrieveNotice, setRetrieveNotice] = React.useState(null);
+  const [isViewingRetrievedData, setIsViewingRetrievedData] = React.useState(false);
+
   const isInitialFirestoreMountRef = React.useRef(true);
   const lastSavedSignatureRef = React.useRef('');
 
@@ -639,6 +709,98 @@ export default function App() {
   const [nowClock, setNowClock] = React.useState(() => new Date());
   const [gpsUpdatedAt, setGpsUpdatedAt] = React.useState(() => new Date());
   const mapSectionRef = React.useRef(null);
+
+  const gpsLat = toSafeNumber(gpsStatus?.coords?.lat ?? currentSpot?.lat, -38.6782);
+  const gpsLng = toSafeNumber(gpsStatus?.coords?.lng ?? currentSpot?.lng, 145.8024);
+  const gpsTimeZone = React.useMemo(
+    () => resolveTimeZoneFromCoords(gpsLat, gpsLng),
+    [gpsLat, gpsLng]
+  );
+
+  const formatLocalTime = React.useCallback(
+    (input, options = {}) => formatInTimeZone(input, gpsTimeZone, options),
+    [gpsTimeZone]
+  );
+
+  const formatLocalDateTime = React.useCallback(
+    (input) =>
+      formatInTimeZone(input, gpsTimeZone, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      }),
+    [gpsTimeZone]
+  );
+
+  const formatLocalDate = React.useCallback(
+    (input) =>
+      formatInTimeZone(input, gpsTimeZone, {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }),
+    [gpsTimeZone]
+  );
+
+  const fetchJettyTide = React.useCallback(async () => {
+    setJettyTideData((prev) => ({ ...prev, loading: true, error: null }));
+    try {
+      const response = await fetch(THINGSPEAK_FEED_API_URL, { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error(`ThingSpeak request failed (${response.status})`);
+      }
+      const json = await response.json();
+      const rawFeeds = Array.isArray(json?.feeds) ? json.feeds : [];
+
+      const sixHoursAgoMs = Date.now() - 6 * 60 * 60 * 1000;
+      const parsedAll = rawFeeds
+        .map((entry) => {
+          const val =
+            entry?.field3 !== null && entry?.field3 !== undefined && entry?.field3 !== ''
+              ? Number(entry.field3)
+              : null;
+          const timeMs = entry?.created_at ? new Date(entry.created_at).getTime() : NaN;
+          if (val === null || Number.isNaN(val) || Number.isNaN(timeMs)) return null;
+          return {
+            entryId: entry.entry_id,
+            cm: val,
+            timestamp: entry.created_at,
+            timeMs,
+          };
+        })
+        .filter(Boolean);
+
+      const recentSixHours = parsedAll.filter((pt) => pt.timeMs >= sixHoursAgoMs);
+      const chartPoints = recentSixHours.length > 0 ? recentSixHours : parsedAll.slice(-48);
+      const latestPoint = parsedAll.length > 0 ? parsedAll[parsedAll.length - 1] : null;
+
+      setJettyTideData({
+        loading: false,
+        error: null,
+        channelName: json?.channel?.name || `Channel ${THINGSPEAK_CHANNEL_ID}`,
+        field3Label: json?.channel?.field3 || 'Tide Height in Centimetres',
+        latestCm: latestPoint ? latestPoint.cm : null,
+        latestTimestamp: latestPoint ? latestPoint.timestamp : null,
+        points: chartPoints,
+        lastFetchedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      setJettyTideData((prev) => ({
+        ...prev,
+        loading: false,
+        error: err?.message || 'Unable to load ThingSpeak jetty tide feed',
+      }));
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchJettyTide();
+    const pollInterval = setInterval(fetchJettyTide, 60000);
+    return () => clearInterval(pollInterval);
+  }, [fetchJettyTide]);
 
   React.useEffect(() => {
     const clockTimer = setInterval(() => {
@@ -804,7 +966,6 @@ export default function App() {
     safeStorage.setItem(STORAGE_KEYS.CURRENT_SPOT, JSON.stringify(currentSpot));
   }, [currentSpot]);
 
-  // Sign in anonymously and listen to the fishinglog_snapshots collection in Firestore
   React.useEffect(() => {
     const ctx = getFishingLogFirestore();
     if (!ctx?.db || !ctx?.auth) {
@@ -821,7 +982,9 @@ export default function App() {
           setFirestoreDocCount(snap.size);
         },
         (err) => {
-          setFirestoreSyncStatus(`Firestore watch: ${err?.message || 'waiting'}`);
+          if (!isViewingRetrievedData) {
+            setFirestoreSyncStatus(`Firestore watch: ${err?.message || 'waiting'}`);
+          }
         }
       );
     } catch {
@@ -856,19 +1019,49 @@ export default function App() {
         // Ignore cleanup errors
       }
     };
-  }, []);
+  }, [isViewingRetrievedData]);
 
   const syncSnapshotToFirestore = React.useCallback(
     async (forceWrite = false) => {
+      if (isViewingRetrievedData) {
+        setFirestoreSyncStatus(
+          'Auto-save disabled while viewing retrieved data — select "Start New Trip" to resume'
+        );
+        return;
+      }
+
       const ctx = getFishingLogFirestore();
       if (!ctx?.db) {
         setFirestoreSyncStatus('Firestore client not initialized');
         return;
       }
 
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = getLocalDayKey(new Date(), gpsTimeZone) || new Date().toISOString().slice(0, 10);
+      const nowObj = new Date();
+      const localTimeStr = formatLocalTime(nowObj, {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      const localIsoTimestamp = formatLocalIsoWithOffset(nowObj, gpsTimeZone);
+      const safeTripId =
+        activeTripId || `trip_${nowObj.toISOString().replace(/[:.]/g, '-')}`;
+      const tripDocId = `snapshot_${todayIso}_${safeTripId}`;
+      const localCatchLogs = catchLogs.map((entry) => ({
+        ...entry,
+        tripId: safeTripId,
+        timestamp: entry?.timestamp
+          ? formatLocalIsoWithOffset(entry.timestamp, gpsTimeZone)
+          : entry?.timestamp,
+        localTimestamp: entry?.timestamp
+          ? formatLocalIsoWithOffset(entry.timestamp, gpsTimeZone)
+          : entry?.localTimestamp,
+        localTimeZone: gpsTimeZone,
+      }));
       const payload = {
         projectId: FIRESTORE_PROJECT_ID,
+        tripId: safeTripId,
+        tripStartedAt,
         angler: anglerName.trim() || 'Angler 1',
         activeTideState,
         currentSpot,
@@ -877,13 +1070,19 @@ export default function App() {
         customBaits,
         customSpeciesRules,
         selectedBait,
-        catchLogs,
+        catchLogs: localCatchLogs,
         totalCatches: catchLogs.length,
-        updatedAtIso: new Date().toISOString(),
+        timeZone: gpsTimeZone,
+        localTime: localTimeStr,
+        localDate: todayIso,
+        timestamp: localIsoTimestamp,
+        updatedAtLocal: localIsoTimestamp,
+        updatedAtIso: localIsoTimestamp,
         updatedAt: serverTimestamp(),
       };
 
       const signature = JSON.stringify({
+        tripId: payload.tripId,
         angler: payload.angler,
         activeTideState: payload.activeTideState,
         currentSpot: payload.currentSpot,
@@ -891,6 +1090,7 @@ export default function App() {
         expectedBaits: payload.expectedBaits,
         selectedBait: payload.selectedBait,
         catchLogs: payload.catchLogs,
+        timeZone: payload.timeZone,
       });
 
       if (!forceWrite && signature === lastSavedSignatureRef.current) {
@@ -898,22 +1098,19 @@ export default function App() {
       }
 
       try {
-        setFirestoreSyncStatus('Auto-saving to Firestore...');
+        setFirestoreSyncStatus(`Auto-saving trip (${safeTripId}) to Firestore...`);
         const latestDocRef = doc(ctx.db, FIRESTORE_COLLECTION, 'latest_snapshot');
-        const dailyDocRef = doc(ctx.db, FIRESTORE_COLLECTION, `snapshot_${todayIso}`);
+        const tripDocRef = doc(ctx.db, FIRESTORE_COLLECTION, tripDocId);
 
         await Promise.all([
           setDoc(latestDocRef, payload, { merge: true }),
-          setDoc(dailyDocRef, payload, { merge: true }),
+          setDoc(tripDocRef, payload, { merge: true }),
         ]);
 
         lastSavedSignatureRef.current = signature;
-        const timeStr = new Date().toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        });
-        setFirestoreSyncStatus(`Auto-saved to Firestore (${FIRESTORE_PROJECT_ID}) at ${timeStr}`);
+        setFirestoreSyncStatus(
+          `Auto-saved trip to Firestore (${FIRESTORE_PROJECT_ID}) at ${localTimeStr}`
+        );
       } catch (err) {
         setFirestoreSyncStatus(
           `Firestore sync error: ${err?.message || 'permission or network error'}`
@@ -921,6 +1118,9 @@ export default function App() {
       }
     },
     [
+      isViewingRetrievedData,
+      activeTripId,
+      tripStartedAt,
       anglerName,
       activeTideState,
       currentSpot,
@@ -930,18 +1130,187 @@ export default function App() {
       customSpeciesRules,
       selectedBait,
       catchLogs,
+      gpsTimeZone,
+      formatLocalTime,
     ]
   );
 
-  // Automatically save to Firestore whenever catches, baits, species, tide, spot, or angler change
   React.useEffect(() => {
+    if (isViewingRetrievedData) {
+      setFirestoreSyncStatus(
+        'Auto-save disabled while viewing retrieved data — select "Start New Trip" to resume'
+      );
+      return;
+    }
+
     const delayMs = isInitialFirestoreMountRef.current ? 400 : 250;
     isInitialFirestoreMountRef.current = false;
     const timer = setTimeout(() => {
       syncSnapshotToFirestore(false);
     }, delayMs);
     return () => clearTimeout(timer);
-  }, [syncSnapshotToFirestore]);
+  }, [syncSnapshotToFirestore, isViewingRetrievedData]);
+
+  const handleRetrieveFirestoreRange = React.useCallback(async () => {
+    const startKey = (retrieveStartDate || '').trim();
+    const endKey = (retrieveEndDate || retrieveStartDate || '').trim();
+    if (!startKey && !endKey) {
+      setRetrieveNotice('Select a start day or day range to retrieve.');
+      return;
+    }
+
+    const fromKey = startKey || endKey;
+    const toKey = endKey || startKey;
+    const minKey = fromKey <= toKey ? fromKey : toKey;
+    const maxKey = fromKey <= toKey ? toKey : fromKey;
+
+    const ctx = getFishingLogFirestore();
+    if (!ctx?.db) {
+      setRetrieveNotice('Firestore client is not initialized.');
+      return;
+    }
+
+    setIsRetrievingFirestore(true);
+    setRetrieveNotice(null);
+
+    try {
+      const colRef = collection(ctx.db, FIRESTORE_COLLECTION);
+      const querySnapshot = await getDocs(colRef);
+
+      const matchedDocs = [];
+      querySnapshot.forEach((docSnap) => {
+        const data = docSnap.data() || {};
+        const docId = docSnap.id || '';
+        const stripSnapshotPrefix = docId.startsWith('snapshot_')
+          ? docId.slice('snapshot_'.length)
+          : '';
+        const dateFromDocId =
+          stripSnapshotPrefix.length >= 10 && /^\d{4}-\d{2}-\d{2}/.test(stripSnapshotPrefix)
+            ? stripSnapshotPrefix.slice(0, 10)
+            : '';
+        const rawDate =
+          data.localDate ||
+          dateFromDocId ||
+          (data.timestamp ? getLocalDayKey(data.timestamp, gpsTimeZone) : '') ||
+          (data.updatedAtIso ? getLocalDayKey(data.updatedAtIso, gpsTimeZone) : '');
+
+        const normalizedDate = String(rawDate || '').slice(0, 10);
+        if (normalizedDate && normalizedDate >= minKey && normalizedDate <= maxKey) {
+          const resolvedTripId =
+            data.tripId ||
+            (dateFromDocId && stripSnapshotPrefix.length > 11
+              ? stripSnapshotPrefix.slice(11)
+              : docId);
+          matchedDocs.push({ id: docId, tripId: resolvedTripId, date: normalizedDate, data });
+        }
+      });
+
+      matchedDocs.sort((a, b) => {
+        const dateCmp = a.date.localeCompare(b.date);
+        if (dateCmp !== 0) return dateCmp;
+        const timeA = String(a.data.tripStartedAt || a.data.timestamp || a.id);
+        const timeB = String(b.data.tripStartedAt || b.data.timestamp || b.id);
+        return timeA.localeCompare(timeB);
+      });
+
+      matchedDocs.sort((a, b) => a.date.localeCompare(b.date));
+
+      if (matchedDocs.length === 0) {
+        setRetrieveNotice(`No Firestore records found between ${minKey} and ${maxKey}.`);
+        setIsRetrievingFirestore(false);
+        return;
+      }
+
+      const mergedCatchesMap = new Map();
+      matchedDocs.forEach(({ tripId: docTripId, data }) => {
+        const list = Array.isArray(data.catchLogs) ? data.catchLogs : [];
+        const entryTripId = data.tripId || docTripId;
+        list.forEach((entry, idx) => {
+          if (!entry || typeof entry !== 'object') return;
+          const uniqueKey =
+            `${entryTripId || 'trip'}-` +
+            (entry.id ||
+              `${entry.timestamp || data.timestamp || ''}-${entry.species || ''}-${
+                entry.bait || ''
+              }-${idx}`);
+          mergedCatchesMap.set(uniqueKey, {
+            ...entry,
+            tripId: entry.tripId || entryTripId,
+            id: entry.id || `retrieved-${uniqueKey}`,
+            timestamp:
+              entry.timestamp ||
+              entry.localTimestamp ||
+              data.timestamp ||
+              data.updatedAtLocal ||
+              new Date().toISOString(),
+            angler: entry.angler || data.angler || 'Angler 1',
+            species: entry.species || 'Australian Salmon',
+            bait: entry.bait || data.selectedBait || 'Unspecified',
+            tideState: entry.tideState || data.activeTideState || 'Rising (Incoming)',
+            kept: entry.kept !== undefined ? Boolean(entry.kept) : true,
+            spotName: entry.spotName || data.currentSpot?.name || 'Venus Bay Beach #1 (Surf)',
+            lat: toSafeNumber(entry.lat ?? data.currentSpot?.lat, -38.6782),
+            lng: toSafeNumber(entry.lng ?? data.currentSpot?.lng, 145.8024),
+          });
+        });
+      });
+
+      const restoredLogs = Array.from(mergedCatchesMap.values()).sort((a, b) => {
+        const timeA = new Date(a.timestamp).getTime();
+        const timeB = new Date(b.timestamp).getTime();
+        if (Number.isNaN(timeA) || Number.isNaN(timeB)) return 0;
+        return timeB - timeA;
+      });
+
+      const latestMatch = matchedDocs[matchedDocs.length - 1].data;
+
+      setIsViewingRetrievedData(true);
+      setCatchLogs(restoredLogs);
+      if (Array.isArray(latestMatch.expectedSpecies) && latestMatch.expectedSpecies.length > 0) {
+        setExpectedSpecies(latestMatch.expectedSpecies);
+      }
+      if (Array.isArray(latestMatch.expectedBaits) && latestMatch.expectedBaits.length > 0) {
+        setExpectedBaits(latestMatch.expectedBaits);
+      }
+      if (Array.isArray(latestMatch.customBaits)) {
+        setCustomBaits(latestMatch.customBaits);
+      }
+      if (latestMatch.customSpeciesRules && typeof latestMatch.customSpeciesRules === 'object') {
+        setCustomSpeciesRules(latestMatch.customSpeciesRules);
+      }
+      if (latestMatch.selectedBait) {
+        setSelectedBait(latestMatch.selectedBait);
+      }
+      if (latestMatch.activeTideState) {
+        setActiveTideState(latestMatch.activeTideState);
+      }
+      if (latestMatch.angler) {
+        setAnglerName(latestMatch.angler);
+      }
+      if (latestMatch.currentSpot && typeof latestMatch.currentSpot === 'object') {
+        setCurrentSpot(latestMatch.currentSpot);
+      }
+
+      setPcSpeciesFilter('ALL');
+      setPcBaitFilter('ALL');
+      setPcTideFilter('ALL');
+      setPcAnglerFilter('ALL');
+      setSelectedMapCatchId(null);
+      setShowIndividualRowsInPc(true);
+      setViewMode((prev) => (prev === 'ios' ? 'split' : prev));
+
+      setFirestoreSyncStatus(
+        `Viewing retrieved records (${restoredLogs.length} catches, ${minKey} to ${maxKey}) • Auto-save disabled until "Start New Trip"`
+      );
+      setIsRetrievingFirestore(false);
+      setIsRetrieveModalOpen(false);
+    } catch (err) {
+      setRetrieveNotice(
+        `Firestore retrieval error: ${err?.message || 'unable to query collection'}`
+      );
+      setIsRetrievingFirestore(false);
+    }
+  }, [retrieveStartDate, retrieveEndDate, gpsTimeZone]);
 
   React.useEffect(() => {
     if (!lastLoggedToast) return;
@@ -952,9 +1321,9 @@ export default function App() {
   }, [lastLoggedToast]);
 
   const todayLogs = React.useMemo(() => {
-    const todayStr = new Date().toDateString();
-    return catchLogs.filter((c) => new Date(c.timestamp).toDateString() === todayStr);
-  }, [catchLogs]);
+    const todayKey = getLocalDayKey(new Date(), gpsTimeZone);
+    return catchLogs.filter((c) => getLocalDayKey(c.timestamp, gpsTimeZone) === todayKey);
+  }, [catchLogs, gpsTimeZone]);
 
   const speciesRunningTotals = React.useMemo(() => {
     const counts = {};
@@ -1095,9 +1464,10 @@ export default function App() {
 
   const handleDecrementSpecies = (e, speciesName) => {
     e.stopPropagation();
-    const todayStr = new Date().toDateString();
+    const todayKey = getLocalDayKey(new Date(), gpsTimeZone);
     const latestMatch = catchLogs.find(
-      (c) => c.species === speciesName && new Date(c.timestamp).toDateString() === todayStr
+      (c) =>
+        c.species === speciesName && getLocalDayKey(c.timestamp, gpsTimeZone) === todayKey
     );
     if (!latestMatch) return;
 
@@ -1120,11 +1490,20 @@ export default function App() {
   };
 
   const handleStartNewTrip = () => {
+    const nowIso = new Date().toISOString();
+    const nextTripId = `trip_${nowIso.replace(/[:.]/g, '-')}_${Math.random()
+      .toString(36)
+      .slice(2, 6)}`;
+    setIsViewingRetrievedData(false);
+    lastSavedSignatureRef.current = '';
+    setActiveTripId(nextTripId);
+    setTripStartedAt(nowIso);
     setCatchLogs([]);
     setSelectedMapCatchId(null);
     setLastLoggedToast(null);
     setEditingCatch(null);
     setInspectingSpecies(null);
+    setFirestoreSyncStatus(`New trip started (${nextTripId}) — Firestore auto-save re-enabled`);
   };
 
   const toggleExpectedSpecies = (name) => {
@@ -1213,8 +1592,12 @@ export default function App() {
         idx + 1,
         c.id,
         `"${c.angler || 'Angler 1'}"`,
-        dt.toLocaleDateString(),
-        dt.toLocaleTimeString(),
+        formatLocalDate(dt),
+        formatLocalTime(dt, {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
         `"${c.species}"`,
         `"${rule.ruleNote}"`,
         `"${c.bait}"`,
@@ -1232,7 +1615,10 @@ export default function App() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `fishing_log_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute(
+      'download',
+      `fishing_log_${getLocalDayKey(new Date(), gpsTimeZone) || new Date().toISOString().slice(0, 10)}.csv`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1276,15 +1662,19 @@ export default function App() {
     return combined.filter((name) => name.toLowerCase().includes(q));
   }, [baitSearchQuery, availableBaitChoices, expectedBaits]);
 
-  const formatTime = (isoString) => {
-    return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  };
+  const formatTime = React.useCallback(
+    (isoString) =>
+      formatLocalTime(isoString, {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    [formatLocalTime]
+  );
 
   const topTideEntry = React.useMemo(() => {
     return Object.entries(tideDistinctSpecies).sort((a, b) => b[1].size - a[1].size)[0];
   }, [tideDistinctSpecies]);
 
-  // Location-aware harmonic tide model from active GPS / spot coordinates and tide curve update timestamp
   const gpsTideModel = React.useMemo(() => {
     const lat = toSafeNumber(gpsStatus?.coords?.lat ?? currentSpot?.lat, -38.6782);
     const lng = toSafeNumber(gpsStatus?.coords?.lng ?? currentSpot?.lng, 145.8024);
@@ -1375,8 +1765,21 @@ export default function App() {
   const activeTidePoint = React.useMemo(() => {
     const periodMinutes = 745.2;
     const curveTime = tideCurveUpdatedAt instanceof Date ? tideCurveUpdatedAt : new Date();
-    const nowMins =
-      curveTime.getHours() * 60 + curveTime.getMinutes() + curveTime.getSeconds() / 60;
+    const tzParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: gpsTimeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).formatToParts(curveTime);
+    const localHour = Number(tzParts.find((p) => p.type === 'hour')?.value ?? curveTime.getHours());
+    const localMinute = Number(
+      tzParts.find((p) => p.type === 'minute')?.value ?? curveTime.getMinutes()
+    );
+    const localSecond = Number(
+      tzParts.find((p) => p.type === 'second')?.value ?? curveTime.getSeconds()
+    );
+    const nowMins = localHour * 60 + localMinute + localSecond / 60;
     const minuteDriftRad = ((nowMins % periodMinutes) / periodMinutes) * Math.PI * 2;
 
     let basePhaseRad = 0;
@@ -1423,7 +1826,7 @@ export default function App() {
       curveLine,
       curveArea,
     };
-  }, [activeTideState, tideCurveUpdatedAt, gpsTideModel.heightM, gpsTideModel.heightCm]);
+  }, [activeTideState, tideCurveUpdatedAt, gpsTideModel.heightM, gpsTideModel.heightCm, gpsTimeZone]);
 
   const jettyChartMetrics = React.useMemo(() => {
     const pts = jettyTideData.points || [];
@@ -1475,11 +1878,11 @@ export default function App() {
     const baseY = height - padBottom;
     const areaCoords = `${firstX},${baseY} ${polylineCoords} ${lastX},${baseY}`;
 
-    const firstLabel = new Date(pts[0].timestamp).toLocaleTimeString([], {
+    const firstLabel = formatLocalTime(pts[0].timestamp, {
       hour: '2-digit',
       minute: '2-digit',
     });
-    const lastLabel = new Date(pts[pts.length - 1].timestamp).toLocaleTimeString([], {
+    const lastLabel = formatLocalTime(pts[pts.length - 1].timestamp, {
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -1498,7 +1901,7 @@ export default function App() {
       lastLabel,
       trendCm,
     };
-  }, [jettyTideData.points]);
+  }, [jettyTideData.points, formatLocalTime]);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-cyan-500 selection:text-slate-950">
@@ -1574,16 +1977,43 @@ export default function App() {
               type="button"
               onClick={() => syncSnapshotToFirestore(true)}
               title={firestoreSyncStatus}
-              className="text-xs text-emerald-300 hover:text-white px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 transition flex items-center gap-1.5 font-semibold"
+              className={`text-xs px-2.5 py-1.5 rounded-lg border transition flex items-center gap-1.5 font-semibold ${
+                isViewingRetrievedData
+                  ? 'text-slate-400 border-slate-700 bg-slate-900/80 cursor-not-allowed'
+                  : 'text-emerald-300 hover:text-white border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20'
+              }`}
             >
-              <Cloud className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="hidden sm:inline">Firestore Auto-Save</span>
+              <Cloud
+                className={`w-3.5 h-3.5 ${
+                  isViewingRetrievedData ? 'text-slate-500' : 'text-emerald-400'
+                }`}
+              />
+              <span className="hidden sm:inline">
+                {isViewingRetrievedData ? 'Auto-Save Off' : 'Firestore Auto-Save'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const todayKey = getLocalDayKey(new Date(), gpsTimeZone);
+                setRetrieveStartDate((prev) => prev || todayKey);
+                setRetrieveEndDate((prev) => prev || todayKey);
+                setRetrieveNotice(null);
+                setIsRetrieveModalOpen(true);
+              }}
+              title="Retrieve Firestore catch records for a single day or day range into the PC Viewer"
+              className="text-xs text-cyan-300 hover:text-white px-2.5 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 transition flex items-center gap-1.5 font-semibold"
+            >
+              <Download className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">Retrieve Firestore</span>
             </button>
             <button
               type="button"
               onClick={handleStartNewTrip}
-              title="Zero all fish caught while keeping angler name, species & bait selections"
-              className="text-xs text-amber-300 hover:text-white px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition flex items-center gap-1.5 font-semibold"
+              title="Start a new trip: re-enable Firestore auto-save and zero fish caught while keeping angler name, species & bait selections"
+              className={`text-xs text-amber-300 hover:text-white px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition flex items-center gap-1.5 font-semibold ${
+                isViewingRetrievedData ? 'ring-2 ring-amber-400/70' : ''
+              }`}
             >
               <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
               <span className="hidden sm:inline">Start New Trip</span>
@@ -1592,14 +2022,128 @@ export default function App() {
         </div>
       </header>
 
+      {isRetrieveModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Cloud className="w-4 h-4 text-cyan-400" />
+                <h2 className="text-sm font-bold text-white">
+                  Retrieve Firestore Data (Day or Day Range)
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRetrieveModalOpen(false)}
+                className="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              Select a single day (same start and end date) or a date range to load saved
+              Firestore entries into the PC Viewer as logged catches. Auto-save remains paused while
+              viewing retrieved data until you select &quot;Start New Trip&quot;.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  Start Day
+                </label>
+                <input
+                  type="date"
+                  value={retrieveStartDate}
+                  onChange={(e) => setRetrieveStartDate(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">
+                  End Day
+                </label>
+                <input
+                  type="date"
+                  value={retrieveEndDate}
+                  onChange={(e) => setRetrieveEndDate(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  const todayKey = getLocalDayKey(new Date(), gpsTimeZone);
+                  setRetrieveStartDate(todayKey);
+                  setRetrieveEndDate(todayKey);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold transition"
+              >
+                Today Only
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const endObj = new Date();
+                  const startObj = new Date(endObj.getTime() - 6 * 86400000);
+                  setRetrieveStartDate(getLocalDayKey(startObj, gpsTimeZone));
+                  setRetrieveEndDate(getLocalDayKey(endObj, gpsTimeZone));
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-semibold transition"
+              >
+                Last 7 Days
+              </button>
+            </div>
+
+            {retrieveNotice && (
+              <div className="bg-rose-950/50 border border-rose-500/40 rounded-xl p-2.5 text-xs text-rose-200 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>{retrieveNotice}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsRetrieveModalOpen(false)}
+                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleRetrieveFirestoreRange}
+                disabled={isRetrievingFirestore}
+                className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isRetrievingFirestore ? 'animate-spin' : ''}`}
+                />
+                {isRetrievingFirestore ? 'Retrieving...' : 'Load into PC Viewer'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {firestoreSyncStatus && (
         <div className="bg-slate-900/95 border-b border-slate-800 px-4 py-1.5 text-[11px] text-slate-300 flex items-center justify-between max-w-7xl w-full mx-auto">
           <span className="flex items-center gap-2 font-medium truncate">
-            <FolderCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <FolderCheck
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isViewingRetrievedData ? 'text-amber-400' : 'text-emerald-400'
+              }`}
+            />
             <span className="truncate">{firestoreSyncStatus}</span>
           </span>
           <span className="text-[10px] font-mono text-slate-400 shrink-0 ml-2">
-            Docs: {firestoreDocCount}
+            TZ: {gpsTimeZone} •{' '}
+            {formatLocalTime(nowClock, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}{' '}
+            • Docs: {firestoreDocCount}
             {firestoreUserId ? ` • UID ${firestoreUserId.slice(0, 6)}` : ''}
           </span>
         </div>
@@ -1674,9 +2218,7 @@ export default function App() {
                   </div>
                   <div className="text-xs text-slate-400 mt-2">
                     {jettyTideData.latestTimestamp
-                      ? `Sensor reading: ${new Date(
-                          jettyTideData.latestTimestamp
-                        ).toLocaleString()}`
+                      ? `Sensor reading: ${formatLocalDateTime(jettyTideData.latestTimestamp)}`
                       : jettyTideData.loading
                       ? 'Fetching latest sensor reading...'
                       : 'No recent reading available'}
@@ -1806,7 +2348,7 @@ export default function App() {
                   <span>{jettyChartMetrics.firstLabel || '−6h'}</span>
                   <span className="text-slate-500">
                     {jettyTideData.lastFetchedAt
-                      ? `Synced ${new Date(jettyTideData.lastFetchedAt).toLocaleTimeString([], {
+                      ? `Synced ${formatLocalTime(jettyTideData.lastFetchedAt, {
                           hour: '2-digit',
                           minute: '2-digit',
                           second: '2-digit',
@@ -1868,7 +2410,7 @@ export default function App() {
                         <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/50 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
                           <div>
                             <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                              Today's Running Total
+                              Today&apos;s Running Total
                             </div>
                             <div className="flex items-baseline gap-2 mt-0.5">
                               <span className="text-3xl font-black text-white tracking-tight">
@@ -1897,7 +2439,7 @@ export default function App() {
                               1. Tap Species to Log Catch
                             </label>
                             <span className="text-[11px] text-slate-400">
-                              VIC Limits & Bag Count
+                              VIC Limits &amp; Bag Count
                             </span>
                           </div>
 
@@ -2059,7 +2601,7 @@ export default function App() {
                             className="mt-3 w-full py-3.5 px-4 rounded-2xl bg-slate-900/70 hover:bg-slate-800 border border-dashed border-cyan-500/40 text-cyan-300 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]"
                           >
                             <Search className="w-4 h-4" />
-                            Search & Log Another Species
+                            Search &amp; Log Another Species
                           </button>
                         </div>
 
@@ -2121,7 +2663,7 @@ export default function App() {
                             title="Refresh GPS & timestamp"
                             className="font-semibold text-slate-200 hover:text-cyan-300 shrink-0 tabular-nums transition"
                           >
-                            {gpsUpdatedAt.toLocaleTimeString([], {
+                            {formatLocalTime(gpsUpdatedAt, {
                               hour: '2-digit',
                               minute: '2-digit',
                               second: '2-digit',
@@ -2187,7 +2729,7 @@ export default function App() {
                               onClick={handleRefreshGpsTideCurve}
                               className="text-[10px] font-mono text-emerald-300 bg-slate-950 hover:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-800 shrink-0 transition"
                             >
-                              {tideCurveUpdatedAt.toLocaleTimeString([], {
+                              {formatLocalTime(tideCurveUpdatedAt, {
                                 hour: '2-digit',
                                 minute: '2-digit',
                                 second: '2-digit',
@@ -2482,11 +3024,17 @@ export default function App() {
                           </div>
                           <button
                             type="button"
-                            onClick={() => syncSnapshotToFirestore(true)}
+                            onClick={
+                              isViewingRetrievedData
+                                ? handleStartNewTrip
+                                : () => syncSnapshotToFirestore(true)
+                            }
                             className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition"
                           >
                             <RefreshCw className="w-3.5 h-3.5" />
-                            Sync to Firestore Now
+                            {isViewingRetrievedData
+                              ? 'Start New Trip to Re-Enable Auto-Save'
+                              : 'Sync to Firestore Now'}
                           </button>
                         </div>
 
@@ -2623,7 +3171,7 @@ export default function App() {
                                           </div>
                                           {item.notes && (
                                             <div className="text-[11px] text-slate-300 mt-1.5 bg-slate-950/70 rounded-lg px-2 py-1 border border-slate-800">
-                                              "{item.notes}"
+                                              &quot;{item.notes}&quot;
                                             </div>
                                           )}
                                         </div>
@@ -2699,7 +3247,7 @@ export default function App() {
                             onChange={(e) => setPinSearchedItem(e.target.checked)}
                             className="rounded accent-cyan-500 w-4 h-4"
                           />
-                          Pin this species to today's Fishing Screen buttons
+                          Pin this species to today&apos;s Fishing Screen buttons
                         </label>
 
                         <div className="flex-1 overflow-y-auto mt-3 space-y-1.5 pr-1">
@@ -2722,7 +3270,7 @@ export default function App() {
                                 }}
                                 className="w-full p-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-left flex items-center justify-between text-emerald-200 font-semibold text-xs"
                               >
-                                <span>Log custom: "{speciesSearchQuery.trim()}"</span>
+                                <span>Log custom: &quot;{speciesSearchQuery.trim()}&quot;</span>
                                 <Plus className="w-4 h-4" />
                               </button>
                             )}
@@ -2808,7 +3356,7 @@ export default function App() {
                                 }}
                                 className="w-full p-3 rounded-xl bg-amber-500/20 border border-amber-500/40 text-left flex items-center justify-between text-amber-200 font-semibold text-xs"
                               >
-                                <span>Use & Pin: "{baitSearchQuery.trim()}"</span>
+                                <span>Use &amp; Pin: &quot;{baitSearchQuery.trim()}&quot;</span>
                                 <Plus className="w-4 h-4" />
                               </button>
                             )}
@@ -3008,11 +3556,11 @@ export default function App() {
                     <div className="flex items-center gap-2">
                       <Monitor className="w-4 h-4 text-cyan-400" />
                       <h2 className="font-bold text-base sm:text-lg text-white">
-                        PC Desktop Viewer & Catch Analytics
+                        PC Desktop Viewer &amp; Catch Analytics
                       </h2>
                     </div>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Automatically synced from your iOS field logs • Review spots, bait efficiency &
+                      Automatically synced from your iOS field logs • Review spots, bait efficiency &amp;
                       export CSV
                     </p>
                   </div>
@@ -3132,7 +3680,7 @@ export default function App() {
 
                     <div className="pt-3 border-t border-slate-800">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2.5 flex items-center justify-between">
-                        <span>Bait & Lure Effectiveness</span>
+                        <span>Bait &amp; Lure Effectiveness</span>
                         <span className="text-slate-500 font-normal">Today</span>
                       </h3>
                       {Object.keys(baitRunningTotals).length === 0 ? (
@@ -3280,9 +3828,10 @@ export default function App() {
                                 Math.sin(spreadAngle) * spreadRadius
                             )
                           );
+                          const pinKey = `map-pin-${c.tripId || 'trip'}-${c.id || 'catch'}-${idx}`;
                           return (
                             <button
-                              key={c.id}
+                              key={pinKey}
                               type="button"
                               onClick={() => handleSelectPinOnMap(c.id)}
                               style={{ left: `${pinX}%`, top: `${pinY}%` }}
@@ -3294,7 +3843,10 @@ export default function App() {
                               }`}
                             >
                               {isSelected && (
-                                <span className="absolute -inset-1.5 rounded-full bg-cyan-400/50 animate-ping pointer-events-none" />
+                                <span
+                                  key={`${pinKey}-pulse`}
+                                  className="absolute -inset-1.5 rounded-full bg-cyan-400/50 animate-ping pointer-events-none"
+                                />
                               )}
                               <span
                                 className={`relative min-w-[22px] h-5 px-1.5 rounded-full flex items-center justify-center text-[10px] font-black border-2 border-slate-950 shadow-md shadow-black ${
@@ -3471,7 +4023,7 @@ export default function App() {
                             <th className="py-3 px-4">Total Distinct Species</th>
                             <th className="py-3 px-4">Species Recorded on Tide</th>
                             <th className="py-3 px-4">Baits / Lures Used</th>
-                            <th className="py-3 px-4">Pin # & Locations</th>
+                            <th className="py-3 px-4">Pin # &amp; Locations</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/70 text-xs">
@@ -3592,12 +4144,12 @@ export default function App() {
                         <thead>
                           <tr className="border-b border-slate-800 bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-400">
                             <th className="py-3 px-4">Pin #</th>
-                            <th className="py-3 px-4">Time & Angler</th>
-                            <th className="py-3 px-4">Species & VIC Limit</th>
+                            <th className="py-3 px-4">Time &amp; Angler</th>
+                            <th className="py-3 px-4">Species &amp; VIC Limit</th>
                             <th className="py-3 px-4">Tide Status</th>
                             <th className="py-3 px-4">Bait / Lure</th>
                             <th className="py-3 px-4">Size / Status</th>
-                            <th className="py-3 px-4">Location & GPS</th>
+                            <th className="py-3 px-4">Location &amp; GPS</th>
                             <th className="py-3 px-4 text-right">Actions</th>
                           </tr>
                         </thead>
@@ -3615,9 +4167,10 @@ export default function App() {
                               const tideMeta = getTideMeta(log.tideState);
                               const lengthEval = evaluateLegalLength(log.species, log.lengthCm);
                               const isPinSelected = selectedMapCatchId === log.id;
+                              const rowKey = `${log.tripId || 'trip'}-${log.id || 'catch'}-${idx}`;
                               return (
                                 <tr
-                                  key={log.id}
+                                  key={rowKey}
                                   onClick={() => handleSelectPinOnMap(log.id)}
                                   className={`cursor-pointer transition-colors ${
                                     isPinSelected ? 'bg-cyan-950/40' : 'hover:bg-slate-800/40'
@@ -3651,7 +4204,7 @@ export default function App() {
                                     <div className="text-[10px] text-cyan-300">{rule.ruleNote}</div>
                                     {log.notes && (
                                       <div className="text-[10px] text-slate-400 italic mt-0.5">
-                                        "{log.notes}"
+                                        &quot;{log.notes}&quot;
                                       </div>
                                     )}
                                   </td>
