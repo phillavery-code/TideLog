@@ -603,7 +603,8 @@ export default function App() {
 
   const [anglerName, setAnglerName] = React.useState(() => {
     try {
-      return safeStorage.getItem(STORAGE_KEYS.ANGLER_NAME) || 'Angler 1';
+      const savedName = safeStorage.getItem(STORAGE_KEYS.ANGLER_NAME);
+      return savedName !== null && savedName.trim() !== '' ? savedName : 'Angler 1';
     } catch {
       return 'Angler 1';
     }
@@ -1005,7 +1006,13 @@ export default function App() {
   }, [activeTideState]);
 
   React.useEffect(() => {
-    safeStorage.setItem(STORAGE_KEYS.ANGLER_NAME, anglerName);
+    const trimmed = anglerName.trim();
+    const valueToPersist = trimmed || 'Angler 1';
+    safeStorage.setItem(STORAGE_KEYS.ANGLER_NAME, valueToPersist);
+    if (trimmed) {
+      safeStorage.setItem(STORAGE_KEYS.NAME_PROMPT_SHOWN, 'true');
+      safeStorage.setItem(STORAGE_KEYS.NAME_PROMPTED_ON_OPEN, 'true');
+    }
   }, [anglerName]);
 
   React.useEffect(() => {
@@ -1239,6 +1246,9 @@ export default function App() {
       const colRef = collection(ctx.db, FIRESTORE_COLLECTION);
       const querySnapshot = await getDocs(colRef);
 
+      const currentAnglerTrimmed = (anglerName || '').trim();
+      const canRetrieveAllAnglers = currentAnglerTrimmed === 'PhilipL';
+
       const matchedDocs = [];
       querySnapshot.forEach((docSnap) => {
         const data = docSnap.data() || {};
@@ -1258,19 +1268,44 @@ export default function App() {
 
         const normalizedDate = String(rawDate || '').slice(0, 10);
         if (normalizedDate && normalizedDate >= minKey && normalizedDate <= maxKey) {
-          const resolvedTripId =
-            data.tripId ||
-            (dateFromDocId && stripSnapshotPrefix.length > 11
-              ? stripSnapshotPrefix.slice(11)
-              : docId);
-          matchedDocs.push({ id: docId, tripId: resolvedTripId, date: normalizedDate, data });
+          const docAngler = String(data.angler || 'Angler 1').trim();
+          const rawList = Array.isArray(data.catchLogs) ? data.catchLogs : [];
+          const filteredList = canRetrieveAllAnglers
+            ? rawList
+            : rawList.filter(
+                (entry) =>
+                  entry &&
+                  typeof entry === 'object' &&
+                  String(entry.angler || docAngler).trim() === currentAnglerTrimmed
+              );
+
+          if (canRetrieveAllAnglers || docAngler === currentAnglerTrimmed || filteredList.length > 0) {
+            const resolvedTripId =
+              data.tripId ||
+              (dateFromDocId && stripSnapshotPrefix.length > 11
+                ? stripSnapshotPrefix.slice(11)
+                : docId);
+            matchedDocs.push({
+              id: docId,
+              tripId: resolvedTripId,
+              date: normalizedDate,
+              data: {
+                ...data,
+                catchLogs: filteredList,
+              },
+            });
+          }
         }
       });
 
       matchedDocs.sort((a, b) => a.date.localeCompare(b.date));
 
       if (matchedDocs.length === 0) {
-        setRetrieveNotice(`No Firestore records found between ${minKey} and ${maxKey}.`);
+        setRetrieveNotice(
+          canRetrieveAllAnglers
+            ? `No Firestore records found between ${minKey} and ${maxKey}.`
+            : `No Firestore records found for angler "${currentAnglerTrimmed || 'Angler 1'}" between ${minKey} and ${maxKey}.`
+        );
         setIsRetrievingFirestore(false);
         return;
       }
@@ -1338,9 +1373,6 @@ export default function App() {
       if (latestMatch.activeTideState) {
         setActiveTideState(latestMatch.activeTideState);
       }
-      if (latestMatch.angler) {
-        setAnglerName(latestMatch.angler);
-      }
       if (latestMatch.currentSpot && typeof latestMatch.currentSpot === 'object') {
         setCurrentSpot(latestMatch.currentSpot);
       }
@@ -1364,7 +1396,7 @@ export default function App() {
       );
       setIsRetrievingFirestore(false);
     }
-  }, [retrieveStartDate, retrieveEndDate, gpsTimeZone]);
+  }, [retrieveStartDate, retrieveEndDate, anglerName, gpsTimeZone]);
 
   React.useEffect(() => {
     if (!lastLoggedToast) return;
