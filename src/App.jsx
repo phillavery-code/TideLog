@@ -2081,8 +2081,11 @@ export default function App() {
               <h1 className="font-bold text-base sm:text-lg tracking-tight text-white">
                 TideLog <span className="text-cyan-400 font-normal">Personal</span>
               </h1>
-              <p className="text-xs text-slate-400">
-                iOS On-Water Quick Logger + PC Desktop Analysis Viewer
+              <p className="text-xs text-slate-400 flex items-center gap-2">
+                <span>iOS On-Water Quick Logger + PC Desktop Analysis Viewer</span>
+                <span className="text-[11px] font-mono text-cyan-300 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800">
+                  Ver: 1.0.0
+                </span>
               </p>
             </div>
           </div>
