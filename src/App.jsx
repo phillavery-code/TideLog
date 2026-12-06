@@ -343,6 +343,92 @@ const THINGSPEAK_CHANNEL_ID = '2538588';
 const THINGSPEAK_CHANNEL_URL = `https://thingspeak.mathworks.com/channels/${THINGSPEAK_CHANNEL_ID}`;
 const THINGSPEAK_FEED_API_URL = `https://api.thingspeak.com/channels/${THINGSPEAK_CHANNEL_ID}/feeds.json?results=96`;
 
+// BoM Victorian primary ports with published annual high/low tide tables.
+// Coordinates and table identifiers are taken from the BoM 2027 Victorian tide-table PDFs.
+const BOM_VIC_TIDE_STATIONS = [
+  { id: 'geelong', name: 'Geelong', lat: -38.133333, lng: 144.35, tableId: 'TP005' },
+  { id: 'lakes-entrance', name: 'Lakes Entrance (Outer)', lat: -37.883333, lng: 147.966667, tableId: 'TP001' },
+  { id: 'williamstown', name: 'Melbourne (Williamstown)', lat: -37.85, lng: 144.9, tableId: 'TP003' },
+  { id: 'portland', name: 'Portland', lat: -38.333333, lng: 141.6, tableId: 'TP011' },
+  { id: 'point-lonsdale', name: 'Port Phillip Heads (Point Lonsdale)', lat: -38.283333, lng: 144.6, tableId: 'TP009' },
+  { id: 'port-welshpool', name: 'Port Welshpool Pier', lat: -38.7, lng: 146.45, tableId: 'TP010' },
+  { id: 'stony-point', name: 'Western Port (Stony Point)', lat: -38.366667, lng: 145.216667, tableId: 'TP013' },
+];
+
+const distanceKm = (lat1, lng1, lat2, lng2) => {
+  const radians = (degrees) => (degrees * Math.PI) / 180;
+  const dLat = radians(lat2 - lat1);
+  const dLng = radians(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
+const getBomTidePdfUrl = (tableId, year) =>
+  `https://www.bom.gov.au/ntc/IDO59001/IDO59001_${year}_VIC_${tableId}.pdf`;
+
+const osmTileXY = (lat, lng, zoom) => {
+  const n = 2 ** zoom;
+  const safeLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+  const x = ((lng + 180) / 360) * n;
+  const latRad = (safeLat * Math.PI) / 180;
+  const y = ((1 - Math.asinh(Math.tan(latRad)) / Math.PI) / 2) * n;
+  return { x, y };
+};
+
+function CatchGeoMap({ logs, selectedId, onSelect, zoom, formatTime }) {
+  const located = logs.filter((entry) => entry.lat !== null && entry.lat !== undefined && entry.lng !== null && entry.lng !== undefined && Number.isFinite(Number(entry.lat)) && Number.isFinite(Number(entry.lng)) && Math.abs(Number(entry.lat)) <= 90 && Math.abs(Number(entry.lng)) <= 180);
+  const bounds = located.reduce((acc, entry) => ({
+    minLat: Math.min(acc.minLat, Number(entry.lat)), maxLat: Math.max(acc.maxLat, Number(entry.lat)),
+    minLng: Math.min(acc.minLng, Number(entry.lng)), maxLng: Math.max(acc.maxLng, Number(entry.lng)),
+  }), { minLat: 90, maxLat: -90, minLng: 180, maxLng: -180 });
+  const hasPoints = located.length > 0;
+  const centerLat = hasPoints ? (bounds.minLat + bounds.maxLat) / 2 : -38.6782;
+  const centerLng = hasPoints ? (bounds.minLng + bounds.maxLng) / 2 : 145.8024;
+  const span = hasPoints ? Math.max(bounds.maxLng - bounds.minLng, (bounds.maxLat - bounds.minLat) * 1.5, 0.015) : 0.05;
+  const baseZoom = Math.max(4, Math.min(14, Math.floor(Math.log2(360 / span)) - 1));
+  const tileZoom = Math.max(3, Math.min(17, baseZoom + Math.round(Math.log2(zoom / 1.25))));
+  const centerTile = osmTileXY(centerLat, centerLng, tileZoom);
+  const centerPixelX = centerTile.x * 256;
+  const centerPixelY = centerTile.y * 256;
+  const tiles = [];
+  const centerX = Math.floor(centerTile.x);
+  const centerY = Math.floor(centerTile.y);
+  const tileCount = 2 ** tileZoom;
+  for (let dy = -2; dy <= 2; dy += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      const x = ((centerX + dx) % tileCount + tileCount) % tileCount;
+      const y = centerY + dy;
+      if (y < 0 || y >= tileCount) continue;
+      tiles.push({ key: `${tileZoom}-${x}-${y}`, url: `https://tile.openstreetmap.org/${tileZoom}/${x}/${y}.png`, left: (centerX + dx) * 256 - centerPixelX, top: y * 256 - centerPixelY });
+    }
+  }
+  const project = (entry) => {
+    const point = osmTileXY(Number(entry.lat), Number(entry.lng), tileZoom);
+    return { left: point.x * 256 - centerPixelX, top: point.y * 256 - centerPixelY };
+  };
+  const selectedIndex = logs.findIndex((entry) => entry._resolvedId === selectedId || entry._pinKey === selectedId);
+  const selected = selectedIndex >= 0 ? logs[selectedIndex] : null;
+  return (
+    <div className="relative h-64 overflow-hidden rounded-xl border border-slate-800 bg-[#071926]">
+      <div className="absolute inset-0 overflow-hidden">
+        {tiles.map((tile) => <img key={tile.key} src={tile.url} alt="" draggable="false" loading="lazy" className="absolute max-w-none" style={{ width: 256, height: 256, left: `calc(50% + ${tile.left - 128}px)`, top: `calc(50% + ${tile.top - 128}px)` }} />)}
+        {located.map((entry, idx) => {
+          const point = project(entry);
+          const isSelected = selectedId === entry._resolvedId || selectedId === entry._pinKey;
+          const identifier = entry._resolvedId || entry._pinKey;
+          return <button key={entry._pinKey || identifier || idx} type="button" onClick={() => onSelect(identifier)} title={`#${idx + 1} ${entry.species} • ${formatTime(entry.timestamp)}`} className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-950 px-1.5 py-0.5 text-[10px] font-black shadow-lg ${isSelected ? 'bg-cyan-300 text-slate-950 ring-2 ring-white' : 'bg-amber-400 text-slate-950'}`} style={{ left: `calc(50% + ${point.left}px)`, top: `calc(50% + ${point.top}px)` }}>#{idx + 1}</button>;
+        })}
+      </div>
+      <div className="absolute left-2 top-2 z-30 rounded bg-slate-950/85 px-2 py-1 text-[10px] text-slate-200">{located.length} GPS locations • OpenStreetMap</div>
+      {selected && <div className="absolute bottom-2 left-2 right-2 z-30 rounded-xl border border-cyan-500/40 bg-slate-950/95 p-2 text-xs">
+        <div className="font-bold text-white">#{selectedIndex + 1} {selected.species}</div>
+        <div className="mt-0.5 text-[11px] text-slate-300">{selected.spotName || 'Recorded location'} • {selected.bait || 'No bait'} • {selected.lat}, {selected.lng}</div>
+      </div>}
+      <div className="absolute bottom-1 right-2 z-20 rounded bg-white/85 px-1 text-[9px] text-slate-800">© OpenStreetMap contributors</div>
+    </div>
+  );
+}
+
 const getInitialSampleLogs = () => {
   const now = new Date();
   const formatTimeAgo = (minsAgo) => new Date(now.getTime() - minsAgo * 60000).toISOString();
@@ -547,8 +633,6 @@ const formatLocalIsoWithOffset = (input, timeZone) => {
 export default function App() {
   const [viewMode, setViewMode] = React.useState('split');
   const [iosTab, setIosTab] = React.useState('fishing');
-  const [tideRefreshNonce, setTideRefreshNonce] = React.useState(0);
-  const [tideCurveUpdatedAt, setTideCurveUpdatedAt] = React.useState(() => new Date());
   const [mapZoom, setMapZoom] = React.useState(1.25);
 
   const [jettyTideData, setJettyTideData] = React.useState({
@@ -907,11 +991,6 @@ export default function App() {
       }
     }
   }, []);
-
-  const handleRefreshGpsTideCurve = () => {
-    setTideCurveUpdatedAt(new Date());
-    setTideRefreshNonce((n) => n + 1);
-  };
 
   const getSpeciesRule = (speciesName) => {
     const preset = MASTER_SPECIES_LIST.find(
@@ -1586,15 +1665,6 @@ export default function App() {
 
     const baseLat = isLiveGps ? gpsStatus.coords.lat : currentSpot.lat;
     const baseLng = isLiveGps ? gpsStatus.coords.lng : currentSpot.lng;
-    const jitterLat = isLiveGps ? 0 : (Math.random() - 0.5) * 0.0018;
-    const jitterLng = isLiveGps ? 0 : (Math.random() - 0.5) * 0.0018;
-
-    const mappedX = isLiveGps
-      ? Math.min(92, Math.max(8, ((baseLng - 145.71) / (145.86 - 145.71)) * 100))
-      : Math.min(92, Math.max(8, currentSpot.x + (Math.random() - 0.5) * 3));
-    const mappedY = isLiveGps
-      ? Math.min(92, Math.max(8, ((baseLat - -38.61) / (-38.72 - -38.61)) * 100))
-      : Math.min(92, Math.max(8, currentSpot.y + (Math.random() - 0.5) * 3));
 
     const newCatch = {
       id: `catch-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -1606,10 +1676,8 @@ export default function App() {
       lengthCm: null,
       kept: getSpeciesRule(speciesName).bagLimit !== 0,
       spotName: isLiveGps ? 'Live GPS Fix' : currentSpot.name,
-      lat: Number((baseLat + jitterLat).toFixed(5)),
-      lng: Number((baseLng + jitterLng).toFixed(5)),
-      mapX: Number(mappedX.toFixed(1)),
-      mapY: Number(mappedY.toFixed(1)),
+      lat: Number(baseLat.toFixed(5)),
+      lng: Number(baseLng.toFixed(5)),
       notes: '',
     };
 
@@ -1844,155 +1912,13 @@ export default function App() {
   const gpsTideModel = React.useMemo(() => {
     const lat = toSafeNumber(gpsStatus?.coords?.lat ?? currentSpot?.lat, -38.6782);
     const lng = toSafeNumber(gpsStatus?.coords?.lng ?? currentSpot?.lng, 145.8024);
-    const sampleTime = tideCurveUpdatedAt instanceof Date ? tideCurveUpdatedAt : new Date();
-    const refreshWaveJitter = tideRefreshNonce > 0 ? Math.sin(tideRefreshNonce * 0.7) * 0.02 : 0;
-
-    const spotLabel =
-      typeof currentSpot?.name === 'string' && currentSpot.name.trim()
-        ? currentSpot.name.trim()
-        : `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-
-    const areaLabel = toSafeText(
-      gpsStatus?.mode === 'live'
-        ? `GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`
-        : `${spotLabel} (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
-      `${lat.toFixed(4)}, ${lng.toFixed(4)}`
-    );
-
-    const isVenusBayBeach1 =
-      Math.abs(lat - -38.6782) < 0.025 && Math.abs(lng - 145.8024) < 0.025;
-    const locationSeed = Math.sin(lat * 13.7 + lng * 19.3);
-    const locationPhaseOffsetRad = (lat * 7.5 + lng * 5.2) % (Math.PI * 2);
-    const baseAmplitudeCm = isVenusBayBeach1 ? 78 : 72 + Math.abs(locationSeed) * 34;
-    const baseMeanCm = isVenusBayBeach1 ? 115 : 118 + locationSeed * 18;
-
-    const elapsedMinutes = sampleTime.getTime() / 60000;
-    const m2Freq = (Math.PI * 2) / 745.2;
-    const s2Freq = (Math.PI * 2) / 720.0;
-    const m2Phase = ((elapsedMinutes % 745.2) / 745.2) * Math.PI * 2 + locationPhaseOffsetRad;
-    const s2Phase = ((elapsedMinutes % 720.0) / 720.0) * Math.PI * 2 + locationPhaseOffsetRad * 0.5;
-
-    const waveValue = 0.82 * Math.sin(m2Phase) + 0.18 * Math.sin(s2Phase);
-    const heightRateCmPerMin =
-      baseAmplitudeCm *
-        (0.82 * Math.cos(m2Phase) * m2Freq + 0.18 * Math.cos(s2Phase) * s2Freq) +
-      refreshWaveJitter;
-    const slopeRising = heightRateCmPerMin >= 0;
-
-    const minCm = Math.round(baseMeanCm - baseAmplitudeCm);
-    const maxCm = Math.round(baseMeanCm + baseAmplitudeCm);
-    const heightCm = Math.round(baseMeanCm + baseAmplitudeCm * waveValue);
-    const heightM = Number((heightCm / 100).toFixed(2));
-    const minM = Number((minCm / 100).toFixed(2));
-    const maxM = Number((maxCm / 100).toFixed(2));
-    const spanCm = Math.max(1, maxCm - minCm);
-
-    const normalizedRatio = (heightCm - minCm) / spanCm;
-    let derivedTideState = slopeRising ? 'Rising (Incoming)' : 'Falling (Outgoing)';
-    if (normalizedRatio <= 0.06 && Math.abs(heightRateCmPerMin) < 0.08) {
-      derivedTideState = 'Low Slack';
-    } else if (normalizedRatio >= 0.94 && Math.abs(heightRateCmPerMin) < 0.08) {
-      derivedTideState = 'High Slack';
-    }
-
-    return {
-      lat,
-      lng,
-      areaLabel,
-      derivedTideState,
-      heightCm,
-      heightM,
-      minCm,
-      maxCm,
-      minM,
-      maxM,
-    };
-  }, [
-    gpsStatus?.mode,
-    gpsStatus?.coords?.lat,
-    gpsStatus?.coords?.lng,
-    currentSpot?.lat,
-    currentSpot?.lng,
-    currentSpot?.name,
-    tideCurveUpdatedAt,
-    tideRefreshNonce,
-  ]);
-
-  const lastAutoTideRef = React.useRef('');
-  React.useEffect(() => {
-    const nextTide = gpsTideModel?.derivedTideState;
-    if (!nextTide) return;
-    if (lastAutoTideRef.current !== nextTide) {
-      lastAutoTideRef.current = nextTide;
-      setActiveTideState(nextTide);
-    }
-  }, [gpsTideModel?.derivedTideState]);
-
-  const activeTidePoint = React.useMemo(() => {
-    const periodMinutes = 745.2;
-    const curveTime = tideCurveUpdatedAt instanceof Date ? tideCurveUpdatedAt : new Date();
-    const tzParts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: gpsTimeZone,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }).formatToParts(curveTime);
-    const localHour = Number(tzParts.find((p) => p.type === 'hour')?.value ?? curveTime.getHours());
-    const localMinute = Number(
-      tzParts.find((p) => p.type === 'minute')?.value ?? curveTime.getMinutes()
-    );
-    const localSecond = Number(
-      tzParts.find((p) => p.type === 'second')?.value ?? curveTime.getSeconds()
-    );
-    const nowMins = localHour * 60 + localMinute + localSecond / 60;
-    const minuteDriftRad = ((nowMins % periodMinutes) / periodMinutes) * Math.PI * 2;
-
-    let basePhaseRad = 0;
-    switch (activeTideState) {
-      case 'Low Slack':
-        basePhaseRad = -Math.PI / 2;
-        break;
-      case 'Rising (Incoming)':
-        basePhaseRad = 0;
-        break;
-      case 'High Slack':
-        basePhaseRad = Math.PI / 2;
-        break;
-      case 'Falling (Outgoing)':
-        basePhaseRad = Math.PI;
-        break;
-      default:
-        basePhaseRad = 0;
-    }
-
-    const combinedPhase = basePhaseRad + Math.sin(minuteDriftRad) * 0.22;
-    const heightM = Number((gpsTideModel.heightM || 1.25).toFixed(2));
-    const heightCm = Math.round(gpsTideModel.heightCm || heightM * 100);
-
-    const normalizedX = ((combinedPhase + Math.PI / 2) / (Math.PI * 2)) % 1;
-    const x = Number((14 + ((normalizedX + 1) % 1) * 72).toFixed(1));
-    const y = Number((46 - Math.sin(combinedPhase) * 28).toFixed(1));
-
-    const curveCoords = [];
-    for (let step = 0; step <= 40; step++) {
-      const px = (step / 40) * 100;
-      const theta = ((px - 14) / 72) * Math.PI * 2 - Math.PI / 2;
-      const py = 46 - Math.sin(theta) * 28;
-      curveCoords.push(`${px.toFixed(1)},${py.toFixed(1)}`);
-    }
-    const curveLine = `M ${curveCoords.join(' L ')}`;
-    const curveArea = `${curveLine} L 100,92 L 0,92 Z`;
-
-    return {
-      x,
-      y,
-      heightM,
-      heightCm,
-      curveLine,
-      curveArea,
-    };
-  }, [activeTideState, tideCurveUpdatedAt, gpsTideModel.heightM, gpsTideModel.heightCm, gpsTimeZone]);
+    const nearest = BOM_VIC_TIDE_STATIONS.map((station) => ({
+      ...station,
+      distanceKm: distanceKm(lat, lng, station.lat, station.lng),
+    })).sort((a, b) => a.distanceKm - b.distanceKm)[0];
+    const spotLabel = gpsStatus?.mode === 'live' ? 'Live GPS position' : (currentSpot?.name || 'Saved fishing spot');
+    return { lat, lng, areaLabel: spotLabel, station: nearest };
+  }, [gpsStatus?.coords?.lat, gpsStatus?.coords?.lng, gpsStatus?.mode, currentSpot?.lat, currentSpot?.lng, currentSpot?.name]);
 
   const jettyChartMetrics = React.useMemo(() => {
     const pts = jettyTideData.points || [];
@@ -2937,7 +2863,7 @@ export default function App() {
                           <div className="flex items-center justify-between mb-1.5 px-0.5">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
                               <Waves className="w-3.5 h-3.5" />
-                              3. Active Tide Status
+                              3. Catch Tide Phase (manual)
                             </span>
                             <span className="text-[10px] font-medium text-slate-400">
                               {gpsTideModel.areaLabel}
@@ -2966,134 +2892,20 @@ export default function App() {
 
                         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
                           <div className="flex items-center justify-between gap-2 mb-2">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
-                              <Waves className="w-3.5 h-3.5" />
-                              GPS Sinusoidal Tide Curve
-                            </span>
-                            <button
-                              type="button"
-                              onClick={handleRefreshGpsTideCurve}
-                              className="text-[10px] font-mono text-emerald-300 bg-slate-950 hover:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-800 shrink-0 transition"
-                            >
-                              {formatLocalTime(tideCurveUpdatedAt, {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                second: '2-digit',
-                              })}
-                            </button>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5"><Waves className="w-3.5 h-3.5" />Nearest Victorian BoM Tide Station</span>
+                            <span className="text-[10px] text-slate-400">Official predictions</span>
                           </div>
-                          <div className="flex items-center justify-between text-[11px] text-slate-300 mb-2 px-0.5">
-                            <span>GPS Tide Height</span>
-                            <span className="font-bold text-amber-300 tabular-nums">
-                              {activeTidePoint.heightM.toFixed(2)}m ({activeTidePoint.heightCm}cm) •{' '}
-                              <span className="text-cyan-300 font-semibold">
-                                {getTideMeta(activeTideState).shortLabel}
-                              </span>
-                            </span>
-                          </div>
-
-                          <div className="relative w-full h-28 bg-slate-950 rounded-xl border border-slate-800/90 overflow-hidden">
-                            <svg
-                              viewBox="0 0 100 92"
-                              preserveAspectRatio="none"
-                              className="w-full h-full"
-                            >
-                              <defs>
-                                <linearGradient id="tideWaveFill" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.35" />
-                                  <stop offset="100%" stopColor="#0891b2" stopOpacity="0.02" />
-                                </linearGradient>
-                              </defs>
-                              <line
-                                x1="0"
-                                y1="46"
-                                x2="100"
-                                y2="46"
-                                stroke="#334155"
-                                strokeWidth="0.6"
-                                strokeDasharray="2,2"
-                              />
-                              <path d={activeTidePoint.curveArea} fill="url(#tideWaveFill)" />
-                              <path
-                                d={activeTidePoint.curveLine}
-                                fill="none"
-                                stroke="#22d3ee"
-                                strokeWidth="2.2"
-                              />
-                              <line
-                                x1={activeTidePoint.x}
-                                y1="10"
-                                x2={activeTidePoint.x}
-                                y2="82"
-                                stroke="#fbbf24"
-                                strokeWidth="0.9"
-                                strokeDasharray="1.5,1.5"
-                              />
-                              <circle
-                                cx={activeTidePoint.x}
-                                cy={activeTidePoint.y}
-                                r="3.4"
-                                fill="#fbbf24"
-                                stroke="#020617"
-                                strokeWidth="1"
-                              />
-                            </svg>
-
-                            <div
-                              style={{
-                                left: `${Math.min(72, Math.max(8, activeTidePoint.x - 10))}%`,
-                                top: `${Math.max(6, activeTidePoint.y - 16)}px`,
-                              }}
-                              className="absolute pointer-events-none px-1.5 py-0.5 rounded bg-slate-950/90 border border-amber-400/50 text-[9px] font-black text-amber-300 tabular-nums shadow"
-                            >
-                              {activeTidePoint.heightM.toFixed(2)}m
+                          <div className="rounded-xl border border-slate-700 bg-slate-950 p-3">
+                            <div className="text-base font-bold text-white">{gpsTideModel.station.name}</div>
+                            <div className="mt-1 text-xs text-slate-400">{gpsTideModel.station.distanceKm.toFixed(1)} km from your position • {gpsTideModel.lat.toFixed(4)}, {gpsTideModel.lng.toFixed(4)}</div>
+                            <div className="mt-3 grid grid-cols-2 gap-2">
+                              {[new Date().getFullYear(), new Date().getFullYear() + 1].map((year) => (
+                                <a key={year} href={getBomTidePdfUrl(gpsTideModel.station.tableId, year)} target="_blank" rel="noreferrer" className="rounded-lg border border-cyan-700/60 bg-cyan-950/50 px-3 py-2 text-center text-xs font-bold text-cyan-200 hover:bg-cyan-900/60">View {year} tide table</a>
+                              ))}
                             </div>
-
-                            <button
-                              type="button"
-                              onClick={() => setActiveTideState('Low Slack')}
-                              className={`absolute bottom-1 left-[8%] text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                                activeTideState === 'Low Slack'
-                                  ? 'bg-indigo-400 text-slate-950'
-                                  : 'text-slate-400 hover:text-white'
-                              }`}
-                            >
-                              Low ({gpsTideModel.minM.toFixed(1)}m)
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActiveTideState('Rising (Incoming)')}
-                              className={`absolute top-1.5 left-[24%] text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                                activeTideState === 'Rising (Incoming)'
-                                  ? 'bg-cyan-400 text-slate-950'
-                                  : 'text-slate-400 hover:text-white'
-                              }`}
-                            >
-                              Rising
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActiveTideState('High Slack')}
-                              className={`absolute top-1.5 left-[44%] text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                                activeTideState === 'High Slack'
-                                  ? 'bg-emerald-400 text-slate-950'
-                                  : 'text-slate-400 hover:text-white'
-                              }`}
-                            >
-                              High ({gpsTideModel.maxM.toFixed(1)}m)
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActiveTideState('Falling (Outgoing)')}
-                              className={`absolute bottom-1 right-[14%] text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                                activeTideState === 'Falling (Outgoing)'
-                                  ? 'bg-amber-400 text-slate-950'
-                                  : 'text-slate-400 hover:text-white'
-                              }`}
-                            >
-                              Falling
-                            </button>
                           </div>
+                          <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Predictions are from the nearest supported Victorian BoM primary port with published high and low tide heights. Times are local, including daylight saving where applicable. These are station predictions, not a local measurement at your GPS position.</p>
+                          <p className="mt-1 text-[9px] leading-relaxed text-slate-500">Based on Bureau of Meteorology information. The Bureau does not necessarily support or endorse TideLog. <a href="https://www.bom.gov.au/oceanography/projects/ntc/vic_tide_tables.shtml" target="_blank" rel="noreferrer" className="underline text-cyan-400">BoM conditions of use and disclaimer</a>.</p>
                         </div>
                       </div>
                     )}
@@ -4012,163 +3824,13 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="relative h-64 overflow-auto rounded-xl border border-slate-800 bg-[#071926]">
-                      <div
-                        style={{
-                          width: `${Math.round(mapZoom * 100)}%`,
-                          height: `${Math.round(mapZoom * 100)}%`,
-                          minWidth: '100%',
-                          minHeight: '100%',
-                        }}
-                        className="relative"
-                      >
-                        <svg
-                          viewBox="0 0 100 100"
-                          preserveAspectRatio="none"
-                          className="w-full h-full absolute inset-0"
-                        >
-                          <rect x="0" y="0" width="100" height="100" fill="#082032" />
-                          <path
-                            d="M 0,65 Q 35,72 60,85 T 100,95 L 100,100 L 0,100 Z"
-                            fill="#061724"
-                          />
-                          <path
-                            d="M 0,0 L 100,0 L 100,82 Q 65,74 42,58 Q 22,42 18,34 Q 35,38 68,26 L 68,18 Q 32,26 10,18 L 0,18 Z"
-                            fill="#132a24"
-                            stroke="#1f4238"
-                            strokeWidth="0.6"
-                          />
-                          <path
-                            d="M 8,22 Q 32,32 66,24"
-                            fill="none"
-                            stroke="#0ea5e9"
-                            strokeOpacity="0.25"
-                            strokeWidth="3.5"
-                          />
-                          <path
-                            d="M 18,36 Q 42,60 100,83"
-                            fill="none"
-                            stroke="#38bdf8"
-                            strokeOpacity="0.35"
-                            strokeWidth="1.2"
-                            strokeDasharray="2,1.5"
-                          />
-                        </svg>
-
-                        <div className="absolute top-2 left-3 text-[10px] font-semibold text-emerald-300/70 pointer-events-none">
-                          ANDERSON INLET
-                        </div>
-                        <div className="absolute bottom-2 left-3 text-[10px] font-semibold text-cyan-300/60 pointer-events-none">
-                          BASS STRAIT (VENUS BAY SURF)
-                        </div>
-
-                        {pcFilteredLogs.map((c, idx) => {
-                          const pinNumber = idx + 1;
-                          const pinIdentifier = c._resolvedId || c._pinKey;
-                          const isSelected =
-                            selectedMapCatchId === c._resolvedId ||
-                            selectedMapCatchId === c._pinKey;
-                          const hasExplicitCoords =
-                            typeof c.mapX === 'number' &&
-                            Number.isFinite(c.mapX) &&
-                            typeof c.mapY === 'number' &&
-                            Number.isFinite(c.mapY);
-                          const baseMapX = hasExplicitCoords
-                            ? c.mapX
-                            : typeof c.lng === 'number' && Number.isFinite(c.lng)
-                            ? ((c.lng - 145.71) / (145.86 - 145.71)) * 100
-                            : 35 + ((idx * 13) % 45);
-                          const baseMapY = hasExplicitCoords
-                            ? c.mapY
-                            : typeof c.lat === 'number' && Number.isFinite(c.lat)
-                            ? ((c.lat - -38.61) / (-38.72 - -38.61)) * 100
-                            : 35 + ((idx * 17) % 45);
-                          const spreadAngle = ((idx * 137.5) % 360) * (Math.PI / 180);
-                          const spreadRadius = idx === 0 ? 0 : 1.5;
-                          const pinX = Math.min(
-                            94,
-                            Math.max(6, baseMapX + Math.cos(spreadAngle) * spreadRadius)
-                          );
-                          const pinY = Math.min(
-                            94,
-                            Math.max(6, baseMapY + Math.sin(spreadAngle) * spreadRadius)
-                          );
-                          const pinKey = c._pinKey || `map-pin-${idx}`;
-                          return (
-                            <button
-                              key={pinKey}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleSelectPinOnMap(pinIdentifier);
-                              }}
-                              style={{ left: `${pinX}%`, top: `${pinY}%` }}
-                              title={`#${pinNumber} ${c.species} on ${c.bait} • ${
-                                c.tideState || 'Tide N/A'
-                              } (${formatTime(c.timestamp)})`}
-                              className={`absolute -translate-x-1/2 -translate-y-1/2 transition-transform cursor-pointer ${
-                                isSelected ? 'scale-125 z-30' : 'hover:scale-110 z-20'
-                              }`}
-                            >
-                              {isSelected && (
-                                <span
-                                  key={`${pinKey}-pulse`}
-                                  className="absolute -inset-1.5 rounded-full bg-cyan-400/50 animate-ping pointer-events-none"
-                                />
-                              )}
-                              <span
-                                className={`relative min-w-[22px] h-5 px-1.5 rounded-full flex items-center justify-center text-[10px] font-black border-2 border-slate-950 shadow-md shadow-black ${
-                                  isSelected
-                                    ? 'bg-cyan-400 text-slate-950 ring-2 ring-white'
-                                    : 'bg-amber-400 text-slate-950'
-                                }`}
-                              >
-                                #{pinNumber}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {selectedMapCatchId &&
-                        (() => {
-                          const foundIdx = pcFilteredLogs.findIndex(
-                            (c) =>
-                              c._resolvedId === selectedMapCatchId ||
-                              c._pinKey === selectedMapCatchId
-                          );
-                          const found = foundIdx >= 0 ? pcFilteredLogs[foundIdx] : null;
-                          if (!found) return null;
-                          const tideMeta = getTideMeta(found.tideState);
-                          return (
-                            <div className="sticky bottom-2 mx-2 bg-slate-950/95 border border-cyan-500/40 rounded-xl p-2.5 text-xs flex items-center justify-between z-30">
-                              <div>
-                                <div className="font-bold text-white flex items-center gap-2">
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black">
-                                    #{foundIdx + 1}
-                                  </span>
-                                  <span>{found.species}</span>
-                                  <span
-                                    className={`text-[10px] px-1.5 py-0.5 rounded border ${tideMeta.badgeClass}`}
-                                  >
-                                    {tideMeta.shortLabel}
-                                  </span>
-                                </div>
-                                <div className="text-[11px] text-slate-400 mt-0.5">
-                                  {found.spotName} • {found.bait} • {found.lat}, {found.lng}
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedMapCatchId(null)}
-                                className="text-slate-400 hover:text-white p-1"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          );
-                        })()}
-                    </div>
+                    <CatchGeoMap
+                      logs={pcFilteredLogs}
+                      selectedId={selectedMapCatchId}
+                      onSelect={handleSelectPinOnMap}
+                      zoom={mapZoom}
+                      formatTime={formatTime}
+                    />
                   </div>
                 </div>
 
