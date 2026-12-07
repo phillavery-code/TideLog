@@ -1,0 +1,5 @@
+TIDELOG CHANGE – 6 DECEMBER 2026
+
+Show Pin-Matched Records: selecting a fish/catch record now recentres the GPS map on that record's stored latitude and longitude. The current map zoom level is preserved. Selecting a different record recentres the map again. When no record is selected, the map returns to showing the overall extent of the filtered GPS records.
+
+Implementation: CatchGeoMap now uses the selected record's valid GPS coordinates as its map centre and clears manual pan offset when selectedId changes. Records without valid GPS coordinates retain the all-records overview.

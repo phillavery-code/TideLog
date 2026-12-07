@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // GitHub Pages project site: https://phillavery-code.github.io/TideLog/
   base: '/TideLog/',
   plugins: [
     react(),

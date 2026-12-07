@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "predev": "node scripts/update-tides.mjs",
+    "prebuild": "node scripts/update-tides.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

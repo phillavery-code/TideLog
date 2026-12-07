@@ -1,0 +1,20 @@
+TIDELOG UPDATE — TRIP / HISTORICAL RECORD SEPARATION
+Date: 6 December 2026
+
+1. Firestore retrieval now loads into a separate historical-record collection in app state.
+2. Retrieved Firestore catches are no longer copied into the current trip's catchLogs list.
+3. Retrieval no longer overwrites current trip settings such as angler, bait, spot, tide, species or bait configuration.
+4. Historical records are read-only. Catch logging, decrementing, editing and deleting are guarded while viewing historical records.
+5. The app opens with recording locked. The angler must select Start New Trip before catch recording or Firestore writes are enabled.
+6. Firestore auto-save and manual sync are both blocked until a trip is explicitly started.
+7. Starting a new trip creates a new trip ID, clears the current trip's catch list, and enables recording / auto-save.
+8. A Historical / Current Trip toggle is available after historical records have been retrieved.
+9. PC viewer filters now include species, angler, date-from/date-to and tide state. The same filters are available in the full-screen PC catch map.
+10. Added a full-screen PC map view with zoom controls and the same filtered catch set.
+11. Map wheel zoom is connected to the parent zoom state in both normal and full-screen views.
+
+IMPORTANT TESTING NOTES
+- This package has not been run through a Vite production build in the preparation environment.
+- After extracting, run npm install (if required), then npm run build on the Windows PC.
+- Test retrieval, confirm the current-trip catch count does not change, confirm no Firestore write occurs until Start New Trip, then log one test catch and verify it is saved under the new trip ID.
+- Verify historical filters and full-screen map on a desktop browser before publishing to GitHub Pages.

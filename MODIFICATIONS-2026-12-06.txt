@@ -1,0 +1,16 @@
+TideLog update – 6 December 2026
+
+Changes included:
+- Catch GPS map can be dragged with mouse or touch to pan around the map.
+- Map drag does not start when a catch pin is pressed; catch pins remain selectable.
+- GPS fallback now uses the currently selected saved fishing spot instead of permanently using the original Venus Bay coordinates.
+- The nearest supported Victorian BoM tide station is shown in Trip Settings, with distance and links to the annual BoM tables.
+
+Not yet included:
+- Automatic tide-data retrieval, offline tide-data cache, predicted current height and tide curve.
+
+Reason:
+- The verified BoM JSON endpoint currently identified (getNextTides.php) returns only current time and the next high and low tide. It does not provide the seven-day series or a measured current water height needed for the requested chart. The endpoint's browser cross-origin access also has not been verified. TideLog must not display a fabricated current height or pretend that a predicted height is a live gauge measurement.
+
+No dependencies, GitHub Pages configuration, Firebase configuration, ThingSpeak configuration, or existing fishing-record storage keys were intentionally changed.
+\nMap scale update: adjustable 50%-400% slider with 10% increments; continuous fractional visual scaling between integer OpenStreetMap tile zoom levels; mouse-wheel zoom; enlarged dynamic tile buffer to prevent gaps during panning.\n

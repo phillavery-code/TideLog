@@ -1,0 +1,8 @@
+TideLog recording behaviour correction
+Date: 2026-12-06
+
+- Recording is enabled when the app opens.
+- A successful Firestore historical-data retrieval switches the app to historical viewing and disables current-trip recording and Firestore auto-save.
+- The angler must select Start New Trip to clear the current trip catch list and re-enable recording.
+- The first app mount no longer writes an empty/restored snapshot to Firestore; subsequent real state changes (including logging a catch) trigger normal auto-save.
+- Historical records remain separate from the current trip records.

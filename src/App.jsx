@@ -366,6 +366,82 @@ const distanceKm = (lat1, lng1, lat2, lng2) => {
 const getBomTidePdfUrl = (tableId, year) =>
   `https://www.bom.gov.au/ntc/IDO59001/IDO59001_${year}_VIC_${tableId}.pdf`;
 
+const getInterpolatedTide = (events, time) => {
+  const target = time instanceof Date ? time.getTime() : Number(time);
+  for (let i = 0; i < events.length - 1; i += 1) {
+    const a = events[i];
+    const b = events[i + 1];
+    const t0 = new Date(a.time).getTime();
+    const t1 = new Date(b.time).getTime();
+    if (target < t0 || target > t1 || t1 <= t0) continue;
+    const fraction = (target - t0) / (t1 - t0);
+    const height = (a.height + b.height) / 2 + ((a.height - b.height) / 2) * Math.cos(Math.PI * fraction);
+    return { height, rising: b.height > a.height, from: a, to: b };
+  }
+  return null;
+};
+
+function BomTidePanel({ station, forecast, now }) {
+  const events = forecast?.stationId === station?.id ? forecast.events || [] : [];
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const todayEvents = events.filter((event) => new Date(event.time) >= dayStart && new Date(event.time) < dayEnd);
+  const current = getInterpolatedTide(events, now);
+  const samples = [];
+  for (let i = 0; i <= 48; i += 1) {
+    const time = new Date(dayStart.getTime() + i * 30 * 60000);
+    const value = getInterpolatedTide(events, time);
+    if (value) samples.push({ time, height: value.height });
+  }
+  const values = samples.map((point) => point.height);
+  const min = values.length ? Math.min(...values) : 0;
+  const max = values.length ? Math.max(...values) : 1;
+  const range = Math.max(0.2, max - min);
+  const points = samples.map((point, index) => ({
+    x: 12 + (index / Math.max(1, samples.length - 1)) * 376,
+    y: 112 - ((point.height - min) / range) * 82,
+  }));
+  const line = points.map((point, index) => `${index ? 'L' : 'M'}${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
+  const nowX = 12 + Math.max(0, Math.min(1, (now.getTime() - dayStart.getTime()) / 86400000)) * 376;
+  const nowYValue = current?.height;
+  const nowY = nowYValue == null || !values.length ? 0 : 112 - ((nowYValue - min) / range) * 82;
+  const timeLabel = (value) => new Date(value).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+  const updatedLabel = forecast?.fetchedAt ? new Date(forecast.fetchedAt).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'Not yet updated';
+  return (
+    <div className="mt-3 rounded-xl border border-cyan-800/60 bg-slate-950 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm font-bold text-white">Today's predicted tide</div>
+        <span className="text-[10px] text-slate-400">{forecast?.loading ? 'Updating…' : forecast?.error && !events.length ? 'Unavailable' : 'BoM prediction'}</span>
+      </div>
+      <div className="mt-2 flex items-end justify-between gap-3">
+        <div>
+          <div className="text-[10px] uppercase tracking-wide text-slate-400">Current predicted height</div>
+          <div className="text-2xl font-black text-cyan-300">{current ? `${current.height.toFixed(2)} m` : '—'}</div>
+          <div className="text-[10px] text-slate-400">{current ? (current.rising ? 'Rising' : 'Falling') : 'Waiting for tide data'}</div>
+        </div>
+        <div className="text-right text-[10px] text-slate-400">{station.name}<br />Updated: {updatedLabel}</div>
+      </div>
+      {samples.length > 2 ? (
+        <svg viewBox="0 0 400 132" className="mt-2 w-full" role="img" aria-label="Predicted tide height curve for today">
+          {[30, 71, 112].map((y) => <line key={y} x1="12" y1={y} x2="388" y2={y} stroke="#334155" strokeDasharray="3 4" />)}
+          <path d={line} fill="none" stroke="#22d3ee" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          {current && <><line x1={nowX} y1="16" x2={nowX} y2="116" stroke="#fbbf24" strokeDasharray="4 3" /><circle cx={nowX} cy={nowY} r="4.5" fill="#fbbf24" stroke="#0f172a" strokeWidth="2" /></>}
+          <text x="12" y="128" fill="#94a3b8" fontSize="9">12 am</text><text x="200" y="128" fill="#94a3b8" fontSize="9" textAnchor="middle">12 pm</text><text x="388" y="128" fill="#94a3b8" fontSize="9" textAnchor="end">12 am</text>
+        </svg>
+      ) : <div className="mt-3 rounded-lg bg-slate-900 p-3 text-xs text-slate-400">Tide curve will appear when the BoM prediction data is available.</div>}
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {todayEvents.map((event, index) => <div key={`${event.time}-${index}`} className="rounded-lg bg-slate-900 px-2 py-1.5 text-[11px]">
+          <span className={event.type === 'high' ? 'text-amber-300' : 'text-cyan-300'}>{event.type === 'high' ? 'HIGH' : 'LOW'}</span>
+          <span className="ml-2 text-white">{timeLabel(event.time)}</span>
+          <span className="float-right text-slate-300">{event.height.toFixed(2)} m</span>
+        </div>)}
+      </div>
+      {forecast?.error && <p className="mt-2 text-[10px] text-amber-300">{events.length ? 'Offline: showing the last saved tide prediction.' : 'Could not retrieve BoM tide data. Check the internet connection and try again.'}</p>}
+      <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Curve is a smooth approximation between BoM high and low predictions. Predicted heights are referred to Lowest Astronomical Tide and can differ from actual water levels.</p>
+    </div>
+  );
+}
+
 const osmTileXY = (lat, lng, zoom) => {
   const n = 2 ** zoom;
   const safeLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
@@ -375,51 +451,139 @@ const osmTileXY = (lat, lng, zoom) => {
   return { x, y };
 };
 
-function CatchGeoMap({ logs, selectedId, onSelect, zoom, formatTime }) {
+function CatchGeoMap({ logs, selectedId, onSelect, zoom, onZoomChange, formatTime, heightClass = 'h-[420px] sm:h-[480px] xl:h-[520px]' }) {
+  const [pan, setPan] = React.useState({ x: 0, y: 0 });
+  // Selecting a catch recentres the map on that catch while preserving zoom.
+  React.useEffect(() => {
+    setPan({ x: 0, y: 0 });
+  }, [selectedId]);
+  const mapRef = React.useRef(null);
+  const [viewport, setViewport] = React.useState({ width: 800, height: 520 });
+  React.useEffect(() => {
+    const el = mapRef.current;
+    if (!el) return;
+    const measure = () => setViewport({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const dragRef = React.useRef(null);
+  const [isDragging, setIsDragging] = React.useState(false);
   const located = logs.filter((entry) => entry.lat !== null && entry.lat !== undefined && entry.lng !== null && entry.lng !== undefined && Number.isFinite(Number(entry.lat)) && Number.isFinite(Number(entry.lng)) && Math.abs(Number(entry.lat)) <= 90 && Math.abs(Number(entry.lng)) <= 180);
   const bounds = located.reduce((acc, entry) => ({
     minLat: Math.min(acc.minLat, Number(entry.lat)), maxLat: Math.max(acc.maxLat, Number(entry.lat)),
     minLng: Math.min(acc.minLng, Number(entry.lng)), maxLng: Math.max(acc.maxLng, Number(entry.lng)),
   }), { minLat: 90, maxLat: -90, minLng: 180, maxLng: -180 });
   const hasPoints = located.length > 0;
-  const centerLat = hasPoints ? (bounds.minLat + bounds.maxLat) / 2 : -38.6782;
-  const centerLng = hasPoints ? (bounds.minLng + bounds.maxLng) / 2 : 145.8024;
+  const selectedIndex = logs.findIndex((entry) => entry._resolvedId === selectedId || entry._pinKey === selectedId || entry.id === selectedId);
+  const selected = selectedIndex >= 0 ? logs[selectedIndex] : null;
+  const selectedHasGps = selected && Number.isFinite(Number(selected.lat)) && Number.isFinite(Number(selected.lng)) && Math.abs(Number(selected.lat)) <= 90 && Math.abs(Number(selected.lng)) <= 180;
+  // With a selected catch, use its own GPS position as the map centre. With no
+  // selection, retain the overview of all matching catch locations.
+  const centerLat = selectedHasGps ? Number(selected.lat) : hasPoints ? (bounds.minLat + bounds.maxLat) / 2 : -38.6782;
+  const centerLng = selectedHasGps ? Number(selected.lng) : hasPoints ? (bounds.minLng + bounds.maxLng) / 2 : 145.8024;
   const span = hasPoints ? Math.max(bounds.maxLng - bounds.minLng, (bounds.maxLat - bounds.minLat) * 1.5, 0.015) : 0.05;
-  const baseZoom = Math.max(4, Math.min(14, Math.floor(Math.log2(360 / span)) - 1));
-  const tileZoom = Math.max(3, Math.min(17, baseZoom + Math.round(Math.log2(zoom / 1.25))));
+  // A selected catch is shown as a useful local close-up. The overview still
+  // automatically fits the spread of all matching GPS records.
+  const overviewBaseZoom = Math.max(4, Math.min(14, Math.floor(Math.log2(360 / span)) - 1));
+  const baseZoom = selectedHasGps ? 14 : overviewBaseZoom;
+  // OSM tiles are available at integer zoom levels. Keep the tile level close
+  // to the requested scale, then apply the remaining fractional scale in CSS.
+  // This makes every slider movement visibly change the map, not just occasional
+  // steps when the integer tile zoom changes.
+  const zoomLevelDelta = Math.round(Math.log2(zoom));
+  const tileZoom = Math.max(3, Math.min(17, baseZoom + zoomLevelDelta));
+  const visualScale = zoom / (2 ** (tileZoom - baseZoom));
   const centerTile = osmTileXY(centerLat, centerLng, tileZoom);
   const centerPixelX = centerTile.x * 256;
   const centerPixelY = centerTile.y * 256;
   const tiles = [];
-  const centerX = Math.floor(centerTile.x);
-  const centerY = Math.floor(centerTile.y);
+  // Convert the screen-space drag offset back to tile-world pixels before
+  // choosing the tile buffer. The grid therefore follows the viewport during
+  // long drags and remains large enough at the zoomed-out end of the scale.
+  const viewWorldX = centerPixelX - pan.x * zoom / visualScale;
+  const viewWorldY = centerPixelY - pan.y * zoom / visualScale;
+  const centerX = Math.floor(viewWorldX / 256);
+  const centerY = Math.floor(viewWorldY / 256);
   const tileCount = 2 ** tileZoom;
-  for (let dy = -2; dy <= 2; dy += 1) {
-    for (let dx = -3; dx <= 3; dx += 1) {
-      const x = ((centerX + dx) % tileCount + tileCount) % tileCount;
+  const radiusX = Math.ceil(viewport.width / (512 * visualScale)) + 1;
+  const radiusY = Math.ceil(viewport.height / (512 * visualScale)) + 1;
+  for (let dy = -radiusY; dy <= radiusY; dy += 1) {
+    for (let dx = -radiusX; dx <= radiusX; dx += 1) {
+      const worldX = centerX + dx;
+      const x = ((worldX % tileCount) + tileCount) % tileCount;
       const y = centerY + dy;
       if (y < 0 || y >= tileCount) continue;
-      tiles.push({ key: `${tileZoom}-${x}-${y}`, url: `https://tile.openstreetmap.org/${tileZoom}/${x}/${y}.png`, left: (centerX + dx) * 256 - centerPixelX, top: y * 256 - centerPixelY });
+      tiles.push({
+        key: `${tileZoom}-${worldX}-${y}`,
+        url: `https://tile.openstreetmap.org/${tileZoom}/${x}/${y}.png`,
+        left: (worldX * 256 - centerPixelX) * visualScale + pan.x * zoom,
+        top: (y * 256 - centerPixelY) * visualScale + pan.y * zoom,
+      });
     }
   }
   const project = (entry) => {
     const point = osmTileXY(Number(entry.lat), Number(entry.lng), tileZoom);
-    return { left: point.x * 256 - centerPixelX, top: point.y * 256 - centerPixelY };
+    return {
+      left: (point.x * 256 - centerPixelX) * visualScale + pan.x * zoom,
+      top: (point.y * 256 - centerPixelY) * visualScale + pan.y * zoom,
+    };
   };
-  const selectedIndex = logs.findIndex((entry) => entry._resolvedId === selectedId || entry._pinKey === selectedId);
-  const selected = selectedIndex >= 0 ? logs[selectedIndex] : null;
+  React.useEffect(() => {
+    const el = mapRef.current;
+    if (!el) return;
+    const handleWheel = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        // Zoom towards the pointer rather than always towards the map centre.
+        const rect = el.getBoundingClientRect();
+        const pointerX = event.clientX - rect.left - rect.width / 2;
+        const pointerY = event.clientY - rect.top - rect.height / 2;
+        const next = Math.max(0.5, Math.min(4, Number((zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(3))));
+        if (next !== zoom) {
+          setPan((current) => ({
+            x: current.x + pointerX * (1 / next - 1 / zoom),
+            y: current.y + pointerY * (1 / next - 1 / zoom),
+          }));
+          onZoomChange?.(next);
+        }
+          };
+    el.addEventListener('wheel', handleWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleWheel);
+  }, [zoom, onZoomChange]);
   return (
-    <div className="relative h-64 overflow-hidden rounded-xl border border-slate-800 bg-[#071926]">
-      <div className="absolute inset-0 overflow-hidden">
-        {tiles.map((tile) => <img key={tile.key} src={tile.url} alt="" draggable="false" loading="lazy" className="absolute max-w-none" style={{ width: 256, height: 256, left: `calc(50% + ${tile.left - 128}px)`, top: `calc(50% + ${tile.top - 128}px)` }} />)}
+    <div
+      ref={mapRef}
+      className={`relative ${heightClass} overflow-hidden rounded-xl border border-slate-800 bg-[#071926] select-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+      style={{ touchAction: 'none' }}
+      onPointerDown={(event) => {
+        if (event.target.closest('button')) return;
+        dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, panX: pan.x, panY: pan.y };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setIsDragging(true);
+      }}
+      onPointerMove={(event) => {
+        if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+        setPan({ x: dragRef.current.panX + (event.clientX - dragRef.current.startX) / zoom, y: dragRef.current.panY + (event.clientY - dragRef.current.startY) / zoom });
+      }}
+      onPointerUp={(event) => {
+        if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
+        setIsDragging(false);
+      }}
+      onPointerCancel={() => { dragRef.current = null; setIsDragging(false); }}
+      onLostPointerCapture={() => { dragRef.current = null; setIsDragging(false); }}
+    >
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        {tiles.map((tile) => <img key={tile.key} src={tile.url} alt="" draggable="false" className="absolute max-w-none" style={{ width: 256 * visualScale, height: 256 * visualScale, left: `calc(50% + ${tile.left}px)`, top: `calc(50% + ${tile.top}px)` }} />)}
         {located.map((entry, idx) => {
           const point = project(entry);
           const isSelected = selectedId === entry._resolvedId || selectedId === entry._pinKey;
           const identifier = entry._resolvedId || entry._pinKey;
-          return <button key={entry._pinKey || identifier || idx} type="button" onClick={() => onSelect(identifier)} title={`#${idx + 1} ${entry.species} • ${formatTime(entry.timestamp)}`} className={`absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-950 px-1.5 py-0.5 text-[10px] font-black shadow-lg ${isSelected ? 'bg-cyan-300 text-slate-950 ring-2 ring-white' : 'bg-amber-400 text-slate-950'}`} style={{ left: `calc(50% + ${point.left}px)`, top: `calc(50% + ${point.top}px)` }}>#{idx + 1}</button>;
+          return <button key={entry._pinKey || identifier || idx} type="button" onClick={() => onSelect(identifier)} title={`#${idx + 1} ${entry.species} • ${formatTime(entry.timestamp)}`} className={`pointer-events-auto absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-950 px-1.5 py-0.5 text-[10px] font-black shadow-lg ${isSelected ? 'bg-cyan-300 text-slate-950 ring-2 ring-white' : 'bg-amber-400 text-slate-950'}`} style={{ left: `calc(50% + ${point.left}px)`, top: `calc(50% + ${point.top}px)` }}>#{idx + 1}</button>;
         })}
       </div>
-      <div className="absolute left-2 top-2 z-30 rounded bg-slate-950/85 px-2 py-1 text-[10px] text-slate-200">{located.length} GPS locations • OpenStreetMap</div>
+      <div className="absolute left-2 top-2 z-30 rounded bg-slate-950/85 px-2 py-1 text-[10px] text-slate-200 pointer-events-none">{located.length} GPS locations • Drag to pan • Scroll to zoom • OpenStreetMap</div>
       {selected && <div className="absolute bottom-2 left-2 right-2 z-30 rounded-xl border border-cyan-500/40 bg-slate-950/95 p-2 text-xs">
         <div className="font-bold text-white">#{selectedIndex + 1} {selected.species}</div>
         <div className="mt-0.5 text-[11px] text-slate-300">{selected.spotName || 'Recorded location'} • {selected.bait || 'No bait'} • {selected.lat}, {selected.lng}</div>
@@ -716,9 +880,9 @@ export default function App() {
   const [catchLogs, setCatchLogs] = React.useState(() => {
     try {
       const saved = safeStorage.getItem(STORAGE_KEYS.CATCH_LOGS);
-      return saved ? JSON.parse(saved) : getInitialSampleLogs();
+      return saved ? JSON.parse(saved) : [];
     } catch {
-      return getInitialSampleLogs();
+      return [];
     }
   });
 
@@ -733,12 +897,13 @@ export default function App() {
 
   const [gpsStatus, setGpsStatus] = React.useState(() => ({
     mode: 'fallback',
-    coords: { lat: VENUS_BAY_SPOTS[0].lat, lng: VENUS_BAY_SPOTS[0].lng },
+    coords: null,
     accuracy: null,
   }));
 
   const [gpsUpdatedAt, setGpsUpdatedAt] = React.useState(() => new Date());
   const [nowClock, setNowClock] = React.useState(() => new Date());
+  const [bomTideForecast, setBomTideForecast] = React.useState({ stationId: null, events: [], fetchedAt: null, loading: false, error: null });
 
   const [customBaits, setCustomBaits] = React.useState(() => {
     try {
@@ -806,7 +971,10 @@ export default function App() {
   const [pcBaitFilter, setPcBaitFilter] = React.useState('ALL');
   const [pcTideFilter, setPcTideFilter] = React.useState('ALL');
   const [pcAnglerFilter, setPcAnglerFilter] = React.useState('ALL');
+  const [pcDateFrom, setPcDateFrom] = React.useState('');
+  const [pcDateTo, setPcDateTo] = React.useState('');
   const [selectedMapCatchId, setSelectedMapCatchId] = React.useState(null);
+  const [isCatchMapFullscreen, setIsCatchMapFullscreen] = React.useState(false);
   const [showIndividualRowsInPc, setShowIndividualRowsInPc] = React.useState(false);
   const mapSectionRef = React.useRef(null);
 
@@ -815,7 +983,7 @@ export default function App() {
     return `trip_${nowIso.replace(/[:.]/g, '-')}`;
   });
   const [tripStartedAt, setTripStartedAt] = React.useState(() => new Date().toISOString());
-  const [firestoreSyncStatus, setFirestoreSyncStatus] = React.useState('Firestore Auto-Save Ready');
+  const [firestoreSyncStatus, setFirestoreSyncStatus] = React.useState('Recording enabled — catches will be saved to the current trip');
   const [firestoreDocCount, setFirestoreDocCount] = React.useState(0);
   const [firestoreUserId, setFirestoreUserId] = React.useState(null);
   const [isRetrieveModalOpen, setIsRetrieveModalOpen] = React.useState(false);
@@ -824,12 +992,16 @@ export default function App() {
   const [isRetrievingFirestore, setIsRetrievingFirestore] = React.useState(false);
   const [retrieveNotice, setRetrieveNotice] = React.useState(null);
   const [isViewingRetrievedData, setIsViewingRetrievedData] = React.useState(false);
+  const [retrievedCatchLogs, setRetrievedCatchLogs] = React.useState([]);
+  // Recording is enabled when TideLog opens; a successful historical retrieval locks it.
+  const [isTripActive, setIsTripActive] = React.useState(true);
   const lastSavedSignatureRef = React.useRef('');
+  const syncPausedRef = React.useRef(false);
   const isInitialFirestoreMountRef = React.useRef(true);
 
   const gpsTimeZone = React.useMemo(() => {
-    const lat = toSafeNumber(gpsStatus?.coords?.lat ?? currentSpot?.lat, -38.6782);
-    const lng = toSafeNumber(gpsStatus?.coords?.lng ?? currentSpot?.lng, 145.8024);
+    const lat = toSafeNumber(gpsStatus?.mode === 'live' ? gpsStatus?.coords?.lat : currentSpot?.lat, -38.6782);
+    const lng = toSafeNumber(gpsStatus?.mode === 'live' ? gpsStatus?.coords?.lng : currentSpot?.lng, 145.8024);
     return resolveTimeZoneFromCoords(lat, lng);
   }, [gpsStatus?.coords?.lat, gpsStatus?.coords?.lng, currentSpot?.lat, currentSpot?.lng]);
 
@@ -1171,10 +1343,13 @@ export default function App() {
 
   const syncSnapshotToFirestore = React.useCallback(
     async (forceWrite = false) => {
+      if (syncPausedRef.current) return;
+      if (!isTripActive) {
+        setFirestoreSyncStatus('Recording and Firestore auto-save are locked — select "Current Trip" or "Start New Trip" first');
+        return;
+      }
       if (isViewingRetrievedData) {
-        setFirestoreSyncStatus(
-          'Auto-save disabled while viewing retrieved data — select "Start New Trip" to resume'
-        );
+        setFirestoreSyncStatus('Historical records are view-only — select "Current Trip" to resume recording');
         return;
       }
 
@@ -1267,6 +1442,7 @@ export default function App() {
     },
     [
       isViewingRetrievedData,
+      isTripActive,
       activeTripId,
       tripStartedAt,
       anglerName,
@@ -1284,20 +1460,27 @@ export default function App() {
   );
 
   React.useEffect(() => {
+    if (isRetrievingFirestore || syncPausedRef.current) return;
+    if (!isTripActive) {
+      setFirestoreSyncStatus('Recording is locked — select "Current Trip" to resume catch logging');
+      return;
+    }
     if (isViewingRetrievedData) {
-      setFirestoreSyncStatus(
-        'Auto-save disabled while viewing retrieved data — select "Start New Trip" to resume'
-      );
+      setFirestoreSyncStatus('Historical records are view-only — select Current Trip to resume recording');
       return;
     }
 
-    const delayMs = isInitialFirestoreMountRef.current ? 400 : 250;
-    isInitialFirestoreMountRef.current = false;
+    // Do not write an empty/restored local snapshot to Firestore just because
+    // the app has opened. The first actual change (such as a logged catch) saves it.
+    if (isInitialFirestoreMountRef.current) {
+      isInitialFirestoreMountRef.current = false;
+      return;
+    }
     const timer = setTimeout(() => {
       syncSnapshotToFirestore(false);
-    }, delayMs);
+    }, 250);
     return () => clearTimeout(timer);
-  }, [syncSnapshotToFirestore, isViewingRetrievedData]);
+  }, [syncSnapshotToFirestore, isViewingRetrievedData, isTripActive, isRetrievingFirestore]);
 
   const handleRetrieveFirestoreRange = React.useCallback(async () => {
     const startKey = (retrieveStartDate || '').trim();
@@ -1318,6 +1501,7 @@ export default function App() {
       return;
     }
 
+    syncPausedRef.current = true;
     setIsRetrievingFirestore(true);
     setRetrieveNotice(null);
 
@@ -1430,52 +1614,37 @@ export default function App() {
         return timeB - timeA;
       });
 
-      const latestMatch = matchedDocs[matchedDocs.length - 1].data;
-
+      // Historical Firestore records are held separately from the current trip.
+      // Retrieval must never modify the live trip catch list or its settings.
+      setRetrievedCatchLogs(restoredLogs);
       setIsViewingRetrievedData(true);
-      setCatchLogs(restoredLogs);
-      if (Array.isArray(latestMatch.expectedSpecies) && latestMatch.expectedSpecies.length > 0) {
-        setExpectedSpecies(latestMatch.expectedSpecies);
-      }
-      if (Array.isArray(latestMatch.expectedBaits) && latestMatch.expectedBaits.length > 0) {
-        setExpectedBaits(latestMatch.expectedBaits);
-      }
-      if (Array.isArray(latestMatch.customBaits)) {
-        setCustomBaits(latestMatch.customBaits);
-      }
-      if (latestMatch.customSpeciesRules && typeof latestMatch.customSpeciesRules === 'object') {
-        setCustomSpeciesRules(latestMatch.customSpeciesRules);
-      }
-      if (latestMatch.selectedBait) {
-        setSelectedBait(latestMatch.selectedBait);
-      }
-      if (latestMatch.activeTideState) {
-        setActiveTideState(latestMatch.activeTideState);
-      }
-      if (latestMatch.currentSpot && typeof latestMatch.currentSpot === 'object') {
-        setCurrentSpot(latestMatch.currentSpot);
-      }
+      // Once historical data has been retrieved, lock catch recording and auto-save.
+      // Current Trip resumes the existing trip; Start New Trip creates a fresh trip.
+      setIsTripActive(false);
 
       setPcSpeciesFilter('ALL');
       setPcBaitFilter('ALL');
       setPcTideFilter('ALL');
       setPcAnglerFilter('ALL');
+      setPcDateFrom('');
+      setPcDateTo('');
       setSelectedMapCatchId(null);
       setShowIndividualRowsInPc(true);
-      setViewMode((prev) => (prev === 'ios' ? 'split' : prev));
+      setViewMode('pc');
 
       setFirestoreSyncStatus(
-        `Viewing retrieved records (${restoredLogs.length} catches, ${minKey} to ${maxKey}) • Auto-save disabled until "Start New Trip"`
+        `Viewing ${restoredLogs.length} historical catches (${minKey} to ${maxKey}) • Read-only; current trip remains separate`
       );
       setIsRetrievingFirestore(false);
       setIsRetrieveModalOpen(false);
     } catch (err) {
+      syncPausedRef.current = isViewingRetrievedData || !isTripActive;
       setRetrieveNotice(
         `Firestore retrieval error: ${err?.message || 'unable to query collection'}`
       );
       setIsRetrievingFirestore(false);
     }
-  }, [retrieveStartDate, retrieveEndDate, anglerName, gpsTimeZone]);
+  }, [retrieveStartDate, retrieveEndDate, anglerName, gpsTimeZone, isViewingRetrievedData, isTripActive]);
 
   React.useEffect(() => {
     if (!lastLoggedToast) return;
@@ -1490,8 +1659,10 @@ export default function App() {
     return catchLogs.filter((c) => getLocalDayKey(c.timestamp, gpsTimeZone) === todayKey);
   }, [catchLogs, gpsTimeZone]);
 
+  const pcSourceLogs = isViewingRetrievedData ? retrievedCatchLogs : catchLogs;
+
   const pcFilteredLogs = React.useMemo(() => {
-    return catchLogs
+    return pcSourceLogs
       .map((entry, originalIndex) => ({
         ...entry,
         _pinKey: `${entry.tripId || 'trip'}-${entry.id || 'catch'}-${originalIndex}`,
@@ -1504,15 +1675,19 @@ export default function App() {
           pcTideFilter === 'ALL' || (c.tideState || 'Unspecified') === pcTideFilter;
         const matchesAngler =
           pcAnglerFilter === 'ALL' || (c.angler || 'Angler 1') === pcAnglerFilter;
-        return matchesSpecies && matchesBait && matchesTide && matchesAngler;
+        const catchDate = getLocalDayKey(c.timestamp, gpsTimeZone);
+        const matchesFromDate = !pcDateFrom || (catchDate && catchDate >= pcDateFrom);
+        const matchesToDate = !pcDateTo || (catchDate && catchDate <= pcDateTo);
+        return matchesSpecies && matchesBait && matchesTide && matchesAngler && matchesFromDate && matchesToDate;
       });
-  }, [catchLogs, pcSpeciesFilter, pcBaitFilter, pcTideFilter, pcAnglerFilter]);
+  }, [pcSourceLogs, pcSpeciesFilter, pcBaitFilter, pcTideFilter, pcAnglerFilter, pcDateFrom, pcDateTo, gpsTimeZone]);
 
   const hasActivePcFilter =
     pcSpeciesFilter !== 'ALL' ||
     pcBaitFilter !== 'ALL' ||
     pcTideFilter !== 'ALL' ||
-    pcAnglerFilter !== 'ALL';
+    pcAnglerFilter !== 'ALL' ||
+    Boolean(pcDateFrom || pcDateTo);
 
   const analyticsLogs = isViewingRetrievedData || hasActivePcFilter ? pcFilteredLogs : todayLogs;
   const analyticsScopeLabel = isViewingRetrievedData
@@ -1660,6 +1835,7 @@ export default function App() {
   }, [speciesRunningTotals, expectedSpecies]);
 
   const handleLogCatch = (speciesName, overrideBait = null) => {
+    if (!isTripActive || isViewingRetrievedData) return;
     const activeBaitToUse = overrideBait || selectedBait || 'Unspecified';
     const isLiveGps = gpsStatus.mode === 'live';
 
@@ -1690,6 +1866,7 @@ export default function App() {
 
   const handleDecrementSpecies = (e, speciesName) => {
     e.stopPropagation();
+    if (!isTripActive || isViewingRetrievedData) return;
     const todayKey = getLocalDayKey(new Date(), gpsTimeZone);
     const latestMatch = catchLogs.find(
       (c) =>
@@ -1704,6 +1881,7 @@ export default function App() {
   };
 
   const handleUndoCatch = (catchId) => {
+    if (!isTripActive || isViewingRetrievedData) return;
     setCatchLogs((prev) => prev.filter((item) => item.id !== catchId));
     if (lastLoggedToast?.id === catchId) {
       setLastLoggedToast(null);
@@ -1711,6 +1889,7 @@ export default function App() {
   };
 
   const handleUpdateCatch = (updated) => {
+    if (!isTripActive || isViewingRetrievedData) return;
     setCatchLogs((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
     setEditingCatch(null);
   };
@@ -1720,7 +1899,9 @@ export default function App() {
     const nextTripId = `trip_${nowIso.replace(/[:.]/g, '-')}_${Math.random()
       .toString(36)
       .slice(2, 6)}`;
+    syncPausedRef.current = false;
     setIsViewingRetrievedData(false);
+    setIsTripActive(true);
     lastSavedSignatureRef.current = '';
     setActiveTripId(nextTripId);
     setTripStartedAt(nowIso);
@@ -1729,7 +1910,7 @@ export default function App() {
     setLastLoggedToast(null);
     setEditingCatch(null);
     setInspectingSpecies(null);
-    setFirestoreSyncStatus(`New trip started (${nextTripId}) — Firestore auto-save re-enabled`);
+    setFirestoreSyncStatus(`New trip started (${nextTripId}) — recording and Firestore auto-save enabled`);
   };
 
   const toggleExpectedSpecies = (name) => {
@@ -1910,8 +2091,8 @@ export default function App() {
   }, [tideDistinctSpecies]);
 
   const gpsTideModel = React.useMemo(() => {
-    const lat = toSafeNumber(gpsStatus?.coords?.lat ?? currentSpot?.lat, -38.6782);
-    const lng = toSafeNumber(gpsStatus?.coords?.lng ?? currentSpot?.lng, 145.8024);
+    const lat = toSafeNumber(gpsStatus?.mode === 'live' ? gpsStatus?.coords?.lat : currentSpot?.lat, -38.6782);
+    const lng = toSafeNumber(gpsStatus?.mode === 'live' ? gpsStatus?.coords?.lng : currentSpot?.lng, 145.8024);
     const nearest = BOM_VIC_TIDE_STATIONS.map((station) => ({
       ...station,
       distanceKm: distanceKm(lat, lng, station.lat, station.lng),
@@ -1919,6 +2100,37 @@ export default function App() {
     const spotLabel = gpsStatus?.mode === 'live' ? 'Live GPS position' : (currentSpot?.name || 'Saved fishing spot');
     return { lat, lng, areaLabel: spotLabel, station: nearest };
   }, [gpsStatus?.coords?.lat, gpsStatus?.coords?.lng, gpsStatus?.mode, currentSpot?.lat, currentSpot?.lng, currentSpot?.name]);
+
+  const tideDayKey = `${nowClock.getFullYear()}-${nowClock.getMonth() + 1}-${nowClock.getDate()}`;
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const station = gpsTideModel.station;
+    const now = nowClock;
+    const cacheKey = `tidelog_bom_tide_${station.id}`;
+    let cached = null;
+    try { cached = JSON.parse(safeStorage.getItem(cacheKey) || 'null'); } catch { cached = null; }
+    if (cached?.events?.length) setBomTideForecast({ ...cached, stationId: station.id, loading: true, error: null });
+    else setBomTideForecast({ stationId: station.id, events: [], fetchedAt: null, loading: true, error: null });
+
+    const tidesUrl = `${import.meta.env.BASE_URL}tides.json?day=${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    fetch(tidesUrl, { cache: 'no-store' })
+      .then((response) => { if (!response.ok) throw new Error(`Tide data file returned HTTP ${response.status}`); return response.json(); })
+      .then((data) => {
+        const stationData = data?.stations?.[station.id];
+        const events = stationData?.events || [];
+        if (events.length < 4) throw new Error('No current BoM tide predictions are available for this station yet.');
+        const saved = { events, fetchedAt: stationData.fetchedAt || data.updatedAt || new Date().toISOString() };
+        try { safeStorage.setItem(cacheKey, JSON.stringify(saved)); } catch { /* storage may be full or unavailable */ }
+        if (!cancelled) setBomTideForecast({ ...saved, stationId: station.id, loading: false, error: null });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (cached?.events?.length) setBomTideForecast({ ...cached, stationId: station.id, loading: false, error: error?.message || 'Offline' });
+        else setBomTideForecast({ stationId: station.id, events: [], fetchedAt: null, loading: false, error: error?.message || 'Unable to retrieve BoM tide predictions' });
+      });
+    return () => { cancelled = true; };
+  }, [gpsTideModel.station.id, gpsTideModel.station.tableId, tideDayKey]);
 
   const jettyChartMetrics = React.useMemo(() => {
     const pts = jettyTideData.points || [];
@@ -2010,7 +2222,7 @@ export default function App() {
               <p className="text-xs text-slate-400 flex items-center gap-2">
                 <span>iOS On-Water Quick Logger + PC Desktop Analysis Viewer</span>
                 <span className="text-[11px] font-mono text-cyan-300 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800">
-                  Ver: 1.0.0
+                  Ver: 1.0.3
                 </span>
               </p>
             </div>
@@ -2071,20 +2283,21 @@ export default function App() {
             <button
               type="button"
               onClick={() => syncSnapshotToFirestore(true)}
+              disabled={!isTripActive || isViewingRetrievedData || isRetrievingFirestore}
               title={firestoreSyncStatus}
               className={`text-xs px-2.5 py-1.5 rounded-lg border transition flex items-center gap-1.5 font-semibold ${
-                isViewingRetrievedData
+                (!isTripActive || isViewingRetrievedData)
                   ? 'text-slate-400 border-slate-700 bg-slate-900/80 cursor-not-allowed'
                   : 'text-emerald-300 hover:text-white border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20'
               }`}
             >
               <Cloud
                 className={`w-3.5 h-3.5 ${
-                  isViewingRetrievedData ? 'text-slate-500' : 'text-emerald-400'
+                  (!isTripActive || isViewingRetrievedData) ? 'text-slate-500' : 'text-emerald-400'
                 }`}
               />
               <span className="hidden sm:inline">
-                {isViewingRetrievedData ? 'Auto-Save Off' : 'Firestore Auto-Save'}
+                {!isTripActive || isViewingRetrievedData ? 'Auto-Save Off' : 'Firestore Auto-Save'}
               </span>
             </button>
             <button
@@ -2102,9 +2315,32 @@ export default function App() {
               <Download className="w-3.5 h-3.5 text-cyan-400" />
               <span className="hidden sm:inline">Retrieve Firestore</span>
             </button>
+            {(retrievedCatchLogs.length > 0 || isViewingRetrievedData) && (
+              <div className="flex gap-1">
+                {[true, false].map((historical) => (
+                  <button key={String(historical)} type="button"
+                    disabled={isRetrievingFirestore}
+                    aria-pressed={isViewingRetrievedData === historical}
+                    onClick={() => {
+                      syncPausedRef.current = historical;
+                      setIsTripActive(!historical);
+                      setIsViewingRetrievedData(historical);
+                      setFirestoreSyncStatus(historical ? "Historical records — read-only; syncing paused" : "Current trip — automatic syncing resumed");
+                      setSelectedMapCatchId(null);
+                      setViewMode('pc');
+                      setPcSpeciesFilter('ALL'); setPcBaitFilter('ALL'); setPcTideFilter('ALL'); setPcAnglerFilter('ALL'); setPcDateFrom(''); setPcDateTo('');
+                      setShowIndividualRowsInPc(true);
+                    }}
+                    className={`text-xs px-2 py-1.5 rounded-lg border font-semibold ${isViewingRetrievedData === historical ? 'bg-violet-600 text-white border-violet-400' : 'bg-slate-900 text-slate-300 border-slate-700'}`}>
+                    {historical ? `Historical (${retrievedCatchLogs.length})` : 'Current Trip'}
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               type="button"
               onClick={handleStartNewTrip}
+              disabled={isRetrievingFirestore}
               title="Start a new trip: re-enable Firestore auto-save and zero fish caught while keeping angler name, species & bait selections"
               className={`text-xs text-amber-300 hover:text-white px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 transition flex items-center gap-1.5 font-semibold ${
                 isViewingRetrievedData ? 'ring-2 ring-amber-400/70' : ''
@@ -2137,9 +2373,7 @@ export default function App() {
             </div>
 
             <p className="text-xs text-slate-400">
-              Select a single day (same start and end date) or a date range to load saved
-              Firestore entries into the PC Viewer as logged catches. Auto-save remains paused while
-              viewing retrieved data until you select &quot;Start New Trip&quot;.
+              Select a single day or date range to load saved Firestore entries into the separate historical PC Viewer. Retrieved catches never enter the current trip or change its settings. Select Current Trip to resume recording and syncing, or Start New Trip to begin a fresh trip.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2315,6 +2549,15 @@ export default function App() {
             • Docs: {firestoreDocCount}
             {firestoreUserId ? ` • UID ${firestoreUserId.slice(0, 6)}` : ''}
           </span>
+        </div>
+      )}
+
+      {!isTripActive && !isViewingRetrievedData && (
+        <div className="max-w-7xl w-full mx-auto px-4 pt-3">
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 flex flex-wrap items-center justify-between gap-3">
+            <span><strong>Recording is locked.</strong> Select Current Trip to resume logging, editing or deleting catches. Retrieved historical records are kept separately.</span>
+            <button type="button" onClick={handleStartNewTrip} className="rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300">Start New Trip</button>
+          </div>
         </div>
       )}
 
@@ -2898,12 +3141,8 @@ export default function App() {
                           <div className="rounded-xl border border-slate-700 bg-slate-950 p-3">
                             <div className="text-base font-bold text-white">{gpsTideModel.station.name}</div>
                             <div className="mt-1 text-xs text-slate-400">{gpsTideModel.station.distanceKm.toFixed(1)} km from your position • {gpsTideModel.lat.toFixed(4)}, {gpsTideModel.lng.toFixed(4)}</div>
-                            <div className="mt-3 grid grid-cols-2 gap-2">
-                              {[new Date().getFullYear(), new Date().getFullYear() + 1].map((year) => (
-                                <a key={year} href={getBomTidePdfUrl(gpsTideModel.station.tableId, year)} target="_blank" rel="noreferrer" className="rounded-lg border border-cyan-700/60 bg-cyan-950/50 px-3 py-2 text-center text-xs font-bold text-cyan-200 hover:bg-cyan-900/60">View {year} tide table</a>
-                              ))}
-                            </div>
                           </div>
+                          <BomTidePanel station={gpsTideModel.station} forecast={bomTideForecast} now={nowClock} />
                           <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Predictions are from the nearest supported Victorian BoM primary port with published high and low tide heights. Times are local, including daylight saving where applicable. These are station predictions, not a local measurement at your GPS position.</p>
                           <p className="mt-1 text-[9px] leading-relaxed text-slate-500">Based on Bureau of Meteorology information. The Bureau does not necessarily support or endorse TideLog. <a href="https://www.bom.gov.au/oceanography/projects/ntc/vic_tide_tables.shtml" target="_blank" rel="noreferrer" className="underline text-cyan-400">BoM conditions of use and disclaimer</a>.</p>
                         </div>
@@ -2912,6 +3151,19 @@ export default function App() {
 
                     {iosTab === 'settings' && (
                       <div className="flex-1 overflow-y-auto p-3.5 space-y-5 pb-16">
+                        <div className="bg-slate-900/90 border border-cyan-700/50 rounded-2xl p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5"><Waves className="w-3.5 h-3.5" />Nearest BoM tide station</h3>
+                            <span className="text-[10px] text-slate-400">{gpsStatus.mode === 'live' ? 'Live GPS' : 'Saved fishing spot'}</span>
+                          </div>
+                          <div className="rounded-xl bg-slate-950 border border-slate-800 p-3">
+                            <div className="font-bold text-white">{gpsTideModel.station.name}</div>
+                            <div className="text-[11px] text-slate-400 mt-1">{gpsTideModel.station.distanceKm.toFixed(1)} km from {gpsTideModel.areaLabel.toLowerCase()}</div>
+                          </div>
+                          <BomTidePanel station={gpsTideModel.station} forecast={bomTideForecast} now={nowClock} />
+                          <p className="text-[10px] leading-relaxed text-slate-400">Station predictions are not live water-level measurements. The curve is a smooth approximation between the published high and low tide predictions.</p>
+                          <p className="text-[9px] leading-relaxed text-slate-500">Based on Bureau of Meteorology information. The Bureau does not necessarily support or endorse TideLog. <a href="https://www.bom.gov.au/oceanography/projects/ntc/vic_tide_tables.shtml" target="_blank" rel="noreferrer" className="underline text-cyan-400">BoM conditions of use</a>.</p>
+                        </div>
                         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">
                           <label className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
                             <User className="w-3.5 h-3.5" />
@@ -3067,35 +3319,6 @@ export default function App() {
                               );
                             })}
                           </div>
-                        </div>
-
-                        <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-3 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
-                              <Cloud className="w-4 h-4" />
-                              Firestore Auto-Save
-                            </span>
-                            <span className="text-[10px] px-2 py-0.5 rounded bg-slate-950 text-emerald-300 font-mono">
-                              {FIRESTORE_PROJECT_ID}
-                            </span>
-                          </div>
-                          <div className="text-[10px] font-mono text-slate-400 bg-slate-950/80 rounded-lg px-2.5 py-1.5 border border-slate-800">
-                            {firestoreSyncStatus}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={
-                              isViewingRetrievedData
-                                ? handleStartNewTrip
-                                : () => syncSnapshotToFirestore(true)
-                            }
-                            className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition"
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            {isViewingRetrievedData
-                              ? 'Start New Trip to Re-Enable Auto-Save'
-                              : 'Sync to Firestore Now'}
-                          </button>
                         </div>
 
                         <button
@@ -3648,10 +3871,10 @@ export default function App() {
                     <div className="text-[11px] text-emerald-400 mt-0.5">
                       {isViewingRetrievedData
                         ? `${pcFilteredLogs.length} retrieved${
-                            hasActivePcFilter ? ` of ${catchLogs.length} total` : ''
+                            hasActivePcFilter ? ` of ${pcSourceLogs.length} total` : ''
                           }`
                         : hasActivePcFilter
-                        ? `${pcFilteredLogs.length} matching of ${catchLogs.length} total`
+                        ? `${pcFilteredLogs.length} matching of ${pcSourceLogs.length} total`
                         : `${todayLogs.length} caught today`}
                     </div>
                   </div>
@@ -3796,30 +4019,40 @@ export default function App() {
                         <span className="text-[11px] text-slate-400">
                           {pcFilteredLogs.length} {pcFilteredLogs.length === 1 ? 'pin' : 'pins'}
                         </span>
-                        <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-0.5">
+                        <button type="button" onClick={() => setIsCatchMapFullscreen(true)} className="px-2.5 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-cyan-300 hover:text-white text-[11px] font-semibold" title="Open a large-screen map of all currently selected catches">Full Screen Map</button>
+                        <div className="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
                           <button
                             type="button"
-                            onClick={() =>
-                              setMapZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))
-                            }
-                            className="px-2 py-0.5 text-xs font-bold text-slate-300 hover:text-white"
+                            onClick={() => setMapZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(1))))}
+                            className="px-1 text-sm font-bold text-slate-300 hover:text-white"
                             title="Zoom out map"
+                            aria-label="Zoom out map"
                           >
                             −
                           </button>
-                          <span className="text-[10px] font-mono text-cyan-300 px-1">
-                            {Math.round(mapZoom * 100)}%
-                          </span>
+                          <input
+                            type="range"
+                            min="0.5"
+                            max="4"
+                            step="0.1"
+                            value={mapZoom}
+                            onChange={(event) => setMapZoom(Number(event.target.value))}
+                            className="w-24 accent-cyan-400"
+                            aria-label="Map scale"
+                            title="Adjust map scale from 50% to 400%"
+                          />
                           <button
                             type="button"
-                            onClick={() =>
-                              setMapZoom((z) => Math.min(2.25, Number((z + 0.25).toFixed(2))))
-                            }
-                            className="px-2 py-0.5 text-xs font-bold text-slate-300 hover:text-white"
+                            onClick={() => setMapZoom((z) => Math.min(4, Number((z + 0.1).toFixed(1))))}
+                            className="px-1 text-sm font-bold text-slate-300 hover:text-white"
                             title="Zoom in map"
+                            aria-label="Zoom in map"
                           >
                             +
                           </button>
+                          <span className="w-10 text-right text-[10px] font-mono text-cyan-300">
+                            {Math.round(mapZoom * 100)}%
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -3829,8 +4062,36 @@ export default function App() {
                       selectedId={selectedMapCatchId}
                       onSelect={handleSelectPinOnMap}
                       zoom={mapZoom}
+                      onZoomChange={setMapZoom}
                       formatTime={formatTime}
                     />
+                    {isCatchMapFullscreen && (
+                      <div className="fixed inset-0 z-[100] bg-slate-950 flex flex-col p-3 sm:p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                          <div>
+                            <h2 className="text-lg font-black text-white">TideLog — Full Screen Catch Map <span className="text-xs font-mono text-cyan-300">Ver: 1.0.3</span></h2>
+                            <p className="text-xs text-slate-400">{pcFilteredLogs.length} matching catches with GPS • {isViewingRetrievedData ? 'Historical records (read-only)' : isTripActive ? 'Current trip' : 'Recording locked'}</p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" onClick={() => setMapZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(1))))} className="rounded-lg bg-slate-800 px-3 py-2 text-white">−</button>
+                            <span className="text-xs font-mono text-cyan-300 w-12 text-center">{Math.round(mapZoom * 100)}%</span>
+                            <button type="button" onClick={() => setMapZoom((z) => Math.min(4, Number((z + 0.1).toFixed(1))))} className="rounded-lg bg-slate-800 px-3 py-2 text-white">+</button>
+                            <button type="button" onClick={() => setIsCatchMapFullscreen(false)} className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950">Close Map</button>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 mb-3 rounded-xl border border-slate-800 bg-slate-900 p-3">
+                          <select value={pcSpeciesFilter} onChange={(e) => { setPcSpeciesFilter(e.target.value); setSelectedMapCatchId(null); }} className="rounded-lg bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white"><option value="ALL">All Species</option>{Array.from(new Set(pcSourceLogs.map((c) => c.species))).map((sp) => <option key={sp} value={sp}>{sp}</option>)}</select>
+                          <select value={pcAnglerFilter} onChange={(e) => { setPcAnglerFilter(e.target.value); setSelectedMapCatchId(null); }} className="rounded-lg bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white"><option value="ALL">All Anglers</option>{Array.from(new Set(pcSourceLogs.map((c) => c.angler || 'Angler 1'))).map((ang) => <option key={ang} value={ang}>{ang}</option>)}</select>
+                          <label className="text-[11px] text-slate-400">From <input type="date" value={pcDateFrom} onChange={(e) => { setPcDateFrom(e.target.value); setSelectedMapCatchId(null); }} className="ml-1 rounded-lg bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white" /></label>
+                          <label className="text-[11px] text-slate-400">To <input type="date" value={pcDateTo} onChange={(e) => { setPcDateTo(e.target.value); setSelectedMapCatchId(null); }} className="ml-1 rounded-lg bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white" /></label>
+                          <select value={pcTideFilter} onChange={(e) => { setPcTideFilter(e.target.value); setSelectedMapCatchId(null); }} className="rounded-lg bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white"><option value="ALL">All Tide States</option>{TIDE_STATES.map((t) => <option key={t.id} value={t.id}>{t.id}</option>)}</select>
+                          <button type="button" onClick={() => { setPcSpeciesFilter('ALL'); setPcAnglerFilter('ALL'); setPcDateFrom(''); setPcDateTo(''); setPcTideFilter('ALL'); setSelectedMapCatchId(null); }} className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800">Clear filters</button>
+                        </div>
+                        <div className="flex-1 min-h-0">
+                          <CatchGeoMap logs={pcFilteredLogs} selectedId={selectedMapCatchId} onSelect={handleSelectPinOnMap} zoom={mapZoom} onZoomChange={setMapZoom} formatTime={formatTime} heightClass="h-full" />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -3879,13 +4140,22 @@ export default function App() {
                             All Anglers
                           </option>
                           {Array.from(
-                            new Set(catchLogs.map((c) => c.angler || 'Angler 1'))
+                            new Set(pcSourceLogs.map((c) => c.angler || 'Angler 1'))
                           ).map((ang) => (
                             <option key={ang} value={ang} className="bg-slate-900">
                               {ang}
                             </option>
                           ))}
                         </select>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5">
+                        <label className="text-[10px] text-slate-400" htmlFor="pc-date-from">From</label>
+                        <input id="pc-date-from" type="date" value={pcDateFrom} onChange={(e) => { setPcDateFrom(e.target.value); setSelectedMapCatchId(null); }} className="bg-transparent text-xs text-slate-200 focus:outline-none w-[120px]" />
+                      </div>
+                      <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5">
+                        <label className="text-[10px] text-slate-400" htmlFor="pc-date-to">To</label>
+                        <input id="pc-date-to" type="date" value={pcDateTo} onChange={(e) => { setPcDateTo(e.target.value); setSelectedMapCatchId(null); }} className="bg-transparent text-xs text-slate-200 focus:outline-none w-[120px]" />
                       </div>
 
                       <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5">
@@ -3898,7 +4168,7 @@ export default function App() {
                           <option value="ALL" className="bg-slate-900">
                             All Species
                           </option>
-                          {Array.from(new Set(catchLogs.map((c) => c.species))).map((sp) => (
+                          {Array.from(new Set(pcSourceLogs.map((c) => c.species))).map((sp) => (
                             <option key={sp} value={sp} className="bg-slate-900">
                               {sp}
                             </option>
@@ -3915,7 +4185,7 @@ export default function App() {
                           <option value="ALL" className="bg-slate-900">
                             All Baits / Lures
                           </option>
-                          {Array.from(new Set(catchLogs.map((c) => c.bait))).map((bt) => (
+                          {Array.from(new Set(pcSourceLogs.map((c) => c.bait))).map((bt) => (
                             <option key={bt} value={bt} className="bg-slate-900">
                               {bt}
                             </option>

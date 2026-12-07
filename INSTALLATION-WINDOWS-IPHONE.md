@@ -21,7 +21,7 @@ The station directory is limited to these seven Victorian primary ports: Geelong
 
 ## Part A — Prepare Windows 11
 
-1. Download and install Node.js 22.12 or later (the current Vite project uses Vite 8): https://nodejs.org/en/download
+1. Download and install Node.js 24.12 or later (the current Vite project uses Vite 8): https://nodejs.org/en/download
 2. Restart Windows after installation if the terminal does not recognise `node` or `npm`.
 3. Create a folder such as `C:\TideLog`.
 4. Extract the supplied revised ZIP into `C:\TideLog`. The project folder should contain `package.json`, `package-lock.json`, `src`, `public` and `vite.config.js`.
@@ -112,3 +112,10 @@ The catch map loads standard OpenStreetMap tiles over the internet and plots mar
 - **Station distance looks wrong:** refresh the GPS fix and compare the displayed coordinates with the iPhone's location. If GPS is unavailable, TideLog uses the saved fishing spot.
 - **BoM PDF does not open:** use the BoM Victorian tide-table page and select the same station and year manually.
 - **Map is blank:** check internet access; the map tiles are supplied by OpenStreetMap and are not part of the app bundle.
+
+
+## Tide prediction updates
+
+TideLog now prepares a one-day tide chart using the Bureau of Meteorology's published high and low tide predictions for the nearest supported Victorian station. When you run `npm run dev` or `npm run build`, the `predev` / `prebuild` step runs `scripts/update-tides.mjs` and refreshes `public/tides.json` from the BoM tide print tables. An internet connection is needed for a fresh update; if unavailable, the script retains any existing tide file and the app can use its last locally cached prediction. GitHub Pages also refreshes the tide file during deployment, and the scheduled workflow rebuilds the site daily.
+
+The plotted line is a smooth sinusoidal approximation between the published high and low points. It is a predicted height, not a live water-level observation.
