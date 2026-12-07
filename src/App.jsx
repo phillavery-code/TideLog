@@ -8,7 +8,6 @@ import {
   Search,
   Check,
   X,
-  RotateCcw,
   Download,
   Trash2,
   Sliders,
@@ -2222,7 +2221,7 @@ export default function App() {
               <p className="text-xs text-slate-400 flex items-center gap-2">
                 <span>iOS On-Water Quick Logger + PC Desktop Analysis Viewer</span>
                 <span className="text-[11px] font-mono text-cyan-300 bg-slate-950 px-1.5 py-0.5 rounded border border-slate-800">
-                  Ver: 1.0.3
+                  Ver: 1.0.4
                 </span>
               </p>
             </div>
@@ -2279,7 +2278,7 @@ export default function App() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => syncSnapshotToFirestore(true)}
@@ -2291,14 +2290,7 @@ export default function App() {
                   : 'text-emerald-300 hover:text-white border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20'
               }`}
             >
-              <Cloud
-                className={`w-3.5 h-3.5 ${
-                  (!isTripActive || isViewingRetrievedData) ? 'text-slate-500' : 'text-emerald-400'
-                }`}
-              />
-              <span className="hidden sm:inline">
-                {!isTripActive || isViewingRetrievedData ? 'Auto-Save Off' : 'Firestore Auto-Save'}
-              </span>
+              <span>Sync</span>
             </button>
             <button
               type="button"
@@ -2312,8 +2304,7 @@ export default function App() {
               title="Retrieve Firestore catch records for a single day or day range into the PC Viewer"
               className="text-xs text-cyan-300 hover:text-white px-2.5 py-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 transition flex items-center gap-1.5 font-semibold"
             >
-              <Download className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="hidden sm:inline">Retrieve Firestore</span>
+              <span>Retrieve</span>
             </button>
             {(retrievedCatchLogs.length > 0 || isViewingRetrievedData) && (
               <div className="flex gap-1">
@@ -2346,8 +2337,7 @@ export default function App() {
                 isViewingRetrievedData ? 'ring-2 ring-amber-400/70' : ''
               }`}
             >
-              <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">Start New Trip</span>
+              <span>New Trip</span>
             </button>
           </div>
         </div>
@@ -2533,7 +2523,7 @@ export default function App() {
         </div>
       )}
 
-      {firestoreSyncStatus && (
+      {firestoreSyncStatus && viewMode !== 'ios' && (
         <div className="bg-slate-900/95 border-b border-slate-800 px-4 py-1.5 text-[11px] text-slate-300 flex items-center justify-between max-w-7xl w-full mx-auto">
           <span className="flex items-center gap-2 font-medium truncate">
             <FolderCheck
@@ -4069,7 +4059,7 @@ export default function App() {
                       <div className="fixed inset-0 z-[100] bg-slate-950 flex flex-col p-3 sm:p-5">
                         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                           <div>
-                            <h2 className="text-lg font-black text-white">TideLog — Full Screen Catch Map <span className="text-xs font-mono text-cyan-300">Ver: 1.0.3</span></h2>
+                            <h2 className="text-lg font-black text-white">TideLog — Full Screen Catch Map <span className="text-xs font-mono text-cyan-300">Ver: 1.0.4</span></h2>
                             <p className="text-xs text-slate-400">{pcFilteredLogs.length} matching catches with GPS • {isViewingRetrievedData ? 'Historical records (read-only)' : isTripActive ? 'Current trip' : 'Recording locked'}</p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">

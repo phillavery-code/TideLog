@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-07T09:21:18.791Z",
+  "updatedAt": "2026-12-07T09:45:54.932Z",
   "stations": {
     "geelong": {
       "name": "Geelong",
@@ -141,7 +141,7 @@
           "type": "high"
         }
       ],
-      "fetchedAt": "2026-12-07T09:21:19.660Z"
+      "fetchedAt": "2026-12-07T09:45:55.209Z"
     },
     "lakes-entrance": {
       "name": "Lakes Entrance (Outer)",
@@ -283,7 +283,7 @@
           "type": "low"
         }
       ],
-      "fetchedAt": "2026-12-07T09:21:20.047Z"
+      "fetchedAt": "2026-12-07T09:45:55.311Z"
     },
     "williamstown": {
       "name": "Melbourne (Williamstown)",
@@ -425,7 +425,7 @@
           "type": "high"
         }
       ],
-      "fetchedAt": "2026-12-07T09:21:20.461Z"
+      "fetchedAt": "2026-12-07T09:45:55.457Z"
     },
     "portland": {
       "name": "Portland",
@@ -552,7 +552,7 @@
           "type": "low"
         }
       ],
-      "fetchedAt": "2026-12-07T09:21:21.083Z"
+      "fetchedAt": "2026-12-07T09:45:55.630Z"
     },
     "point-lonsdale": {
       "name": "Port Phillip Heads (Point Lonsdale)",
@@ -694,7 +694,7 @@
           "type": "low"
         }
       ],
-      "fetchedAt": "2026-12-07T09:21:21.508Z"
+      "fetchedAt": "2026-12-07T09:45:55.730Z"
     },
     "port-welshpool": {
       "name": "Port Welshpool Pier",
@@ -836,7 +836,7 @@
           "type": "low"
         }
       ],
-      "fetchedAt": "2026-12-07T09:21:22.211Z"
+      "fetchedAt": "2026-12-07T09:45:55.850Z"
     },
     "stony-point": {
       "name": "Western Port (Stony Point)",
@@ -978,7 +978,7 @@
           "type": "low"
         }
       ],
-      "fetchedAt": "2026-12-07T09:21:22.675Z"
+      "fetchedAt": "2026-12-07T09:45:56.023Z"
     }
   }
 }
